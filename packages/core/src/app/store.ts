@@ -1,0 +1,66 @@
+/** A place to keep small pieces of text on the device, such as AsyncStorage or localStorage. */
+export interface TextStore {
+  get(key: string): Promise<string | null>;
+  set(key: string, value: string): Promise<void>;
+}
+
+/** Names of what is stored. Changing one loses it on every installed device. */
+const KEYS = { profile: 'score/profile', strands: 'score/strands', hidden: 'score/hidden', unsent: 'score/unsent', joined: 'score/joined' };
+
+export interface KnownStrand {
+  id: string;
+  name: string;
+  activeGame?: string | undefined;
+  lastActive: string;
+  /** Started here, so invitations can be made here. */
+  founded?: boolean;
+}
+
+interface Records {
+  profile: { name?: string };
+  strands: KnownStrand[];
+  hidden: Record<string, string[]>;
+  /** The scores each unsent transaction wrote, by transaction id. */
+  unsent: Record<string, string[]>;
+  /** Strands joined here, by the invitation's token. */
+  joined: Record<string, string>;
+}
+
+const EMPTY: Records = { profile: {}, strands: [], hidden: {}, unsent: {}, joined: {} };
+
+/** The app's own records on this device. Loaded once; every change is written in order. */
+export class DeviceRecords {
+  private values: Records = { ...EMPTY };
+  private writes: Promise<void> = Promise.resolve();
+
+  constructor(private readonly store: TextStore) {}
+
+  async load(): Promise<void> {
+    const read = async <K extends keyof Records>(name: K): Promise<void> => {
+      const text = await this.store.get(KEYS[name]);
+      if (!text) return;
+      try {
+        const value = JSON.parse(text) as Records[K];
+        if (value && typeof value === 'object' && Array.isArray(value) === Array.isArray(EMPTY[name])) this.values[name] = value;
+      } catch { /* unreadable, so start again */ }
+    };
+    await Promise.all((Object.keys(KEYS) as (keyof Records)[]).map(read));
+  }
+
+  get<K extends keyof Records>(name: K): Records[K] { return this.values[name]; }
+
+  set<K extends keyof Records>(name: K, value: Records[K]): Promise<void> {
+    this.values[name] = value;
+    const write = this.writes.then(() => this.store.set(KEYS[name], JSON.stringify(value)));
+    this.writes = write.catch(() => undefined);
+    return write;
+  }
+}
+
+export function memoryStore(): TextStore {
+  const values = new Map<string, string>();
+  return {
+    get: async key => values.get(key) ?? null,
+    set: async (key, value) => { values.set(key, value); },
+  };
+}

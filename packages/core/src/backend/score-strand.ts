@@ -22,6 +22,19 @@ export interface ActivitySummary {
   keptBy: string[];
 }
 
+export interface ScoreRef { activityId: string; playerId: string; round: number }
+/** Runs a write that enters scores, so that the caller can follow it until it is delivered. */
+export type FollowScores = (scores: ScoreRef[], write: () => Promise<unknown>) => Promise<unknown>;
+
+/** One activity as a screen shows it. */
+export interface Game {
+  activity: RegularActivity;
+  sheet: Sheet;
+  name: string;
+  /** This member has removed it from their own list. */
+  removed: boolean;
+}
+
 const ATTEMPTS = 4;
 
 /** Reads settings leniently: they come from other members' apps, and the database checks nothing. */
@@ -47,6 +60,7 @@ export class ScoreStrand {
     private readonly me: Signer,
     private readonly makeId: () => string = newId,
     private readonly now: () => string = () => new Date().toISOString(),
+    private readonly follow: FollowScores = (_scores, write) => write(),
   ) {}
 
   get memberKey(): string { return this.me.publicKeyB64; }
@@ -84,6 +98,16 @@ export class ScoreStrand {
     const id = this.makeId();
     const added = await this.setPlayerName(name, id);
     return added.ok ? ok(id) : added;
+  }
+
+  /** The time of the latest activity, score or finish, by the clocks of those who wrote them. */
+  async lastActivity(): Promise<string | null> {
+    const latest = await Promise.all([
+      this.rows('select max(CreatedAt) as At from App.Activity'),
+      this.rows('select max(At) as At from App.ScoreEntry'),
+      this.rows('select max(At) as At from App.ActivityEvent'),
+    ]);
+    return latest.map(rows => rows[0]?.['At']).filter(at => typeof at === 'string').sort().at(-1) ?? null;
   }
 
   // ── Activities ──────────────────────────────────────────────────────────────
@@ -186,6 +210,22 @@ export class ScoreStrand {
     return activity && buildSheet(activity, { memberKey: this.memberKey, hidden });
   }
 
+  /** An activity's name, data and sheet, or null if there is no such activity. */
+  async game(activityId: string, hidden: readonly string[] = []): Promise<Game | null> {
+    const [named, removal, activity] = await Promise.all([
+      this.rows('select Name from App.Activity where Id = ?', [activityId]),
+      this.rows('select Removed from App.ActivityRemoval where ActivityId = ? and MemberKey = ?', [activityId, this.memberKey]),
+      this.regular(activityId),
+    ]);
+    if (!activity || !named[0]) return null;
+    return {
+      activity,
+      sheet: buildSheet(activity, { memberKey: this.memberKey, hidden }),
+      name: String(named[0]['Name']),
+      removed: Number(removal[0]?.['Removed'] ?? 0) === 1,
+    };
+  }
+
   /** Enters or changes a score, or clears it with null. */
   async setScore(activityId: string, playerId: string, round: number, points: number | null): Promise<Result> {
     if (points !== null && !Number.isSafeInteger(points)) return fail('invalid-input', 'A score must be a whole number');
@@ -259,10 +299,15 @@ export class ScoreStrand {
       ...SIGNED_COLUMNS[table].map(c => row[c]!), ...Object.values(unsigned), signRow(this.me, table, row),
     ]);
     const tuple = `(${columns.map(() => '?').join(', ')})`;
-    return this.attempt(() => this.db.exec(
+    const write = (): Promise<unknown> => this.db.exec(
       `insert into App.${table} (${columns.join(', ')}) values ${rows.map(() => tuple).join(', ')}`,
       values as SqlValue[],
-    ));
+    );
+    if (table !== 'ScoreEntry') return this.attempt(write);
+    const scores = rows.map(row => ({
+      activityId: String(row['ActivityId']), playerId: String(row['PlayerId']), round: Number(row['Round']),
+    }));
+    return this.attempt(() => this.follow(scores, write));
   }
 
   /** Writes the row with this key and one revision more than it has, creating it if it isn't there. */

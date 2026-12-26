@@ -1,0 +1,470 @@
+import {
+  type CadreNode, FormationRejectedError, FormationUnreachableError, revokeMember, strandMemberKeyPair,
+  type StrandInstance, type StrandRow,
+} from '@serfab/cadre-core';
+import { attachStrandWhenWritable } from '@serfab/cadre-core/edge-node';
+import { fail, ok, refusal, type Result } from '../backend/result.js';
+import { type FollowScores, ScoreStrand } from '../backend/score-strand.js';
+import { Listeners } from '../app/listeners.js';
+import {
+  type Invitation, type JoinErrorKind, type JoinResult, type JoinStage, type LeaveResult, type ModelStatus, scoreKey,
+  type ScoreModel, type StrandSummary, type Unsent,
+} from '../app/score-model.js';
+import { DeviceRecords, type KnownStrand, type TextStore } from '../app/store.js';
+import { buildInviteLink } from '../protocol/invite-link.js';
+import { newId } from '../protocol/new-id.js';
+import { foundScoreStrand, getScoreSAppConfig, inviteToStrand, leaveMembership, promote, SCORE_SAPP_ID } from './index.js';
+import type { NodeHost } from './node-host.js';
+
+const TABLES = [
+  'App.StrandInfo', 'App.Player', 'App.Activity', 'App.ActivityEvent', 'App.ActivityRemoval', 'App.Participation',
+  'App.ScoreEntry', 'App.Verification', 'Strand.Member', 'Strand.Manager',
+];
+/** Reads again this often, for changes that arrive without an event: while a screen is watching, and otherwise. */
+const BACKSTOP_MS = 4000;
+const LIST_BACKSTOP_MS = 30_000;
+const INVITATION_HOURS = 24;
+const INVITATION_USES = 100;
+const JOIN_PATIENCE_MS = 120_000;
+const JOIN_RETRY_MS = 2500;
+/** Membership changes wait for unsent scores to go first. */
+const DRAIN_MS = 15_000;
+
+const NOTHING_UNSENT: Unsent = { count: 0, scores: new Set(), refused: 0 };
+const wait = (ms: number): Promise<void> => new Promise(resolve => { setTimeout(resolve, ms); });
+const messageOf = (error: unknown): string => (error instanceof Error ? error.message : String(error));
+
+interface OpenStrand {
+  /** The database it was opened on. Sereus replaces it when it rebuilds the strand. */
+  database: NonNullable<StrandInstance['database']>;
+  strand: ScoreStrand;
+}
+
+export function createLiveModel(host: NodeHost, store: TextStore, defaultRelay: string): ScoreModel {
+  const records = new DeviceRecords(store);
+  const listeners = new Listeners();
+  const open = new Map<string, OpenStrand>();
+  const failed = new Set<string>();
+  const attaching = new Map<string, Promise<void>>();
+  const refused = new Map<string, number>();
+  let status: ModelStatus = { node: 'starting', connected: false };
+  let summaries: readonly StrandSummary[] = [];
+  let loaded: Promise<void> | null = null;
+  let wired = false;
+
+  const load = (): Promise<void> => (loaded ??= records.load().then(refreshSummaries));
+
+  function refreshSummaries(): void {
+    const next = records.get('strands')
+      .map(({ founded: _founded, ...known }): StrandSummary => ({
+        ...known, state: open.has(known.id) ? 'open' : failed.has(known.id) ? 'failed' : 'opening',
+      }))
+      .sort((a, b) => (a.lastActive < b.lastActive ? 1 : a.lastActive > b.lastActive ? -1 : 0));
+    if (JSON.stringify(next) !== JSON.stringify(summaries)) summaries = next;
+    listeners.notify();
+  }
+
+  function refreshStatus(change: Partial<ModelStatus> = {}): void {
+    const reservation = host.node?.getRelayReservationState().status;
+    const next: ModelStatus = { ...status, ...change, connected: reservation === 'reserved' };
+    if (next.node !== 'failed') delete next.error;
+    if (JSON.stringify(next) === JSON.stringify(status)) return;
+    status = next;
+    listeners.notify();
+  }
+
+  async function remember(id: string, change: Partial<KnownStrand>): Promise<void> {
+    const strands = records.get('strands');
+    const known = strands.find(s => s.id === id) ?? { id, name: '', lastActive: new Date().toISOString() };
+    const next = { ...known, ...change };
+    if (JSON.stringify(next) !== JSON.stringify(known) || !strands.includes(known)) {
+      await records.set('strands', [...strands.filter(s => s.id !== id), next]);
+    }
+    refreshSummaries();
+  }
+
+  async function dropRecord(id: string): Promise<void> {
+    open.delete(id);
+    failed.delete(id);
+    refused.delete(id);
+    await records.set('strands', records.get('strands').filter(s => s.id !== id));
+    await records.set('joined', Object.fromEntries(Object.entries(records.get('joined')).filter(([, strandId]) => strandId !== id)));
+    refreshSummaries();
+  }
+
+  // ── Following unsent scores ─────────────────────────────────────────────────
+
+  const queueOf = (strandId: string) => host.node?.getStrand(strandId)?.database?.offline;
+
+  /** Finds the transaction a write made by comparing the queue before and after. Writes are taken in turn. */
+  function follower(strandId: string): FollowScores {
+    let turn: Promise<unknown> = Promise.resolve();
+    return (scores, write) => {
+      const run = async (): Promise<void> => {
+        const before = new Set(queueOf(strandId)?.entries().map(e => e.transactionId));
+        await write();
+        const added = queueOf(strandId)?.entries().filter(e => !before.has(e.transactionId)) ?? [];
+        if (!added.length) return;
+        const keys = scores.map(s => scoreKey(s.activityId, s.playerId, s.round));
+        await records.set('unsent', { ...records.get('unsent'), ...Object.fromEntries(added.map(e => [e.transactionId, keys])) });
+        listeners.notify();
+      };
+      const result = turn.then(run);
+      turn = result.catch(() => undefined);
+      return result;
+    };
+  }
+
+  function settled(transactionId: string): void {
+    const { [transactionId]: scores, ...rest } = records.get('unsent');
+    if (scores) void records.set('unsent', rest);
+  }
+
+  async function drained(strandId: string): Promise<boolean> {
+    const queue = queueOf(strandId);
+    if (!queue || queue.queueState().depth === 0) return true;
+    return Promise.race([queue.whenDrained().then(() => true), wait(DRAIN_MS).then(() => false)]);
+  }
+
+  // ── Opening strands ─────────────────────────────────────────────────────────
+
+  async function opened(node: CadreNode, strandId: string): Promise<ScoreStrand | null> {
+    const instance = node.getStrand(strandId);
+    if (!instance?.database) return null;
+    const known = open.get(strandId);
+    if (known?.database === instance.database) return known.strand;
+    const key = await node.getControlDatabase()?.queryStrandPartyKey(strandId);
+    if (!key) return null;
+    const strand = new ScoreStrand(
+      instance.database.getDatabase(), strandMemberKeyPair(key), newId, () => new Date().toISOString(), follower(strandId));
+    open.set(strandId, { database: instance.database, strand });
+    // For the list. Sereus ends the subscription when it closes this database.
+    instance.database.watchTables(TABLES, () => summarize(strandId).catch(() => undefined), {
+      label: 'score-list', coalesceMs: 1000, backstopMs: LIST_BACKSTOP_MS,
+    });
+    failed.delete(strandId);
+    return strand;
+  }
+
+  /** Updates what the list shows about a strand, from the strand itself. */
+  async function summarize(strandId: string): Promise<void> {
+    const strand = open.get(strandId)?.strand;
+    if (!strand) return;
+    const [name, activities, lastActive] = await Promise.all([strand.name(), strand.activities(), strand.lastActivity()]);
+    // It may have been left while this was reading.
+    if (!records.get('strands').some(s => s.id === strandId)) return;
+    const activeGame = activities.find(a => !a.finished && !a.removed)?.name;
+    await remember(strandId, { ...(name ? { name } : {}), activeGame, ...(lastActive ? { lastActive } : {}) });
+  }
+
+  /** Attaches a strand and waits until it can be used, however many callers ask. */
+  function attach(strandRow: StrandRow, founder?: false): Promise<void> {
+    const strandId = strandRow.Id;
+    let work = attaching.get(strandId);
+    if (!work) {
+      work = (async () => {
+        const node = host.node;
+        if (!node) throw new Error('Sereus is not running');
+        try {
+          await attachStrandWhenWritable(node, {
+            strandRow, sAppConfig: getScoreSAppConfig(), ...(founder === undefined ? {} : { founder }),
+          });
+          if (!(await opened(node, strandId))) throw new Error('The strand opened without a database');
+          await remember(strandId, {});
+          await summarize(strandId);
+        } catch (error) {
+          failed.add(strandId);
+          refreshSummaries();
+          throw error;
+        }
+      })().finally(() => { attaching.delete(strandId); });
+      attaching.set(strandId, work);
+    }
+    return work;
+  }
+
+  const attachOffered = (row: StrandRow): void => {
+    void attach(row).catch(error => { console.warn(`[score] strand ${row.Id} did not open: ${messageOf(error)}`); });
+  };
+
+  /** Strands this party has are offered again on every start. Listen first, then read what was already offered. */
+  function wire(): void {
+    if (wired) return;
+    wired = true;
+    host.on('strand:discovered', ({ strand }) => attachOffered(strand));
+    host.on('strand:writable', ({ strandId }) => { void reopen(strandId); });
+    host.on('strand:started', ({ strandId }) => { void reopen(strandId); });
+    host.on('strand:queue-state', () => listeners.notify());
+    host.on('strand:offline-status', ({ strandId, status: change }) => {
+      if (change.kind === 'committed') settled(change.transactionId);
+      if (change.kind === 'failed') {
+        settled(change.transactionId);
+        refused.set(strandId, (refused.get(strandId) ?? 0) + 1);
+        console.warn(`[score] a change was refused: ${change.reason}: ${change.error.message}`);
+      }
+      if (change.kind === 'committed' || change.kind === 'failed') listeners.notify();
+    });
+    host.onRestarted(() => { void wakeAll(); });
+    setInterval(() => refreshStatus(), 2000);
+  }
+
+  async function reopen(strandId: string): Promise<void> {
+    const node = host.node;
+    // A strand being attached for the first time is finished off by `attach`.
+    if (!node || attaching.has(strandId) || !records.get('strands').some(s => s.id === strandId)) return;
+    try {
+      if (await opened(node, strandId)) refreshSummaries();
+    } catch (error) {
+      console.warn(`[score] strand ${strandId} did not reopen: ${messageOf(error)}`);
+    }
+  }
+
+  async function wakeAll(): Promise<void> {
+    const node = host.node;
+    if (!node) return;
+    for (const row of node.getDiscoveredStrands().values()) attachOffered(row);
+    for (const [strandId, instance] of node.getStrands()) {
+      try {
+        if (instance.status === 'hibernating') await node.wakeStrand(strandId);
+        await reopen(strandId);
+      } catch (error) {
+        console.warn(`[score] strand ${strandId} did not wake: ${messageOf(error)}`);
+      }
+    }
+  }
+
+  function requireNode(): CadreNode {
+    if (!host.node) throw new Error('Sereus is not running');
+    return host.node;
+  }
+
+  /** A change to who is on the strand: it goes to the others at once, after anything still unsent. */
+  async function membership(strandId: string, change: (node: CadreNode) => Promise<void>): Promise<Result> {
+    try {
+      if (!(await drained(strandId))) return fail('failed', 'Scores are still waiting to be sent');
+      await change(requireNode());
+      return ok(undefined);
+    } catch (error) {
+      return refusal(error);
+    }
+  }
+
+  // ── Joining ─────────────────────────────────────────────────────────────────
+
+  const joinKind = (error: unknown): JoinErrorKind => {
+    if (error instanceof FormationUnreachableError) return 'unreachable';
+    if (!(error instanceof FormationRejectedError)) return 'failed';
+    if (error.code === 'token-spent') return 'spent';
+    return error.retryable ? 'busy' : 'refused';
+  };
+
+  async function join(text: string, onStage: (stage: JoinStage) => void): Promise<JoinResult> {
+    await model.start();
+    const node = requireNode();
+    let invitation: ReturnType<CadreNode['decodeInvitation']>;
+    try {
+      invitation = node.decodeInvitation(text);
+    } catch (error) {
+      return { ok: false, kind: 'not-an-invitation', message: messageOf(error) };
+    }
+    const already = records.get('joined')[invitation.token];
+    if (already && records.get('strands').some(s => s.id === already)) return { ok: true, strandId: already };
+    if (invitation.sAppId !== SCORE_SAPP_ID) return { ok: false, kind: 'not-an-invitation', message: 'For another app' };
+    if (new Date(invitation.expiration).getTime() < Date.now()) return { ok: false, kind: 'spent', message: 'Expired' };
+
+    onStage('connecting');
+    // When several people join together, a dial can time out or be told to wait. Neither uses up the
+    // invitation, so ask again (docs/Sereus.md, "What the first trials showed").
+    const deadline = Date.now() + JOIN_PATIENCE_MS;
+    let formed: Awaited<ReturnType<CadreNode['formStrand']>>;
+    for (;;) {
+      try {
+        formed = await node.formStrand(invitation, { purpose: 'score' });
+        break;
+      } catch (error) {
+        const kind = joinKind(error);
+        console.info(`[score] join attempt: ${kind}: ${messageOf(error)}`);
+        if ((kind !== 'unreachable' && kind !== 'busy') || Date.now() + JOIN_RETRY_MS > deadline) {
+          return { ok: false, kind, message: messageOf(error) };
+        }
+        await wait(JOIN_RETRY_MS + Math.random() * JOIN_RETRY_MS);
+      }
+    }
+    onStage('opening');
+    const { strandId } = formed;
+    await records.set('joined', { ...records.get('joined'), [invitation.token]: strandId });
+    await remember(strandId, { lastActive: new Date().toISOString() });
+    try {
+      await attach({
+        Id: strandId, Type: 'c', MemberPrivateKey: formed.memberPrivateKey ?? null, FounderOwnerKey: null, FounderPeerId: null,
+      }, false);
+      return { ok: true, strandId };
+    } catch (error) {
+      return { ok: false, kind: 'failed', message: messageOf(error) };
+    }
+  }
+
+  let starting: Promise<void> | null = null;
+
+  const model: ScoreModel = {
+    start() {
+      starting ??= (async () => {
+        await load();
+        wire();
+        if (status.node === 'failed') refreshStatus({ node: 'starting' });
+        try {
+          await host.start();
+        } catch (error) {
+          refreshStatus({ node: 'failed', error: messageOf(error) });
+          throw error;
+        }
+        refreshStatus({ node: 'running' });
+        await Promise.resolve();
+        for (const row of requireNode().getDiscoveredStrands().values()) attachOffered(row);
+      })().catch(error => { starting = null; throw error; });
+      return starting;
+    },
+    subscribe: listener => listeners.add(listener),
+    status: () => status,
+
+    profileName: () => records.get('profile').name ?? null,
+    async setProfileName(name) {
+      await load();
+      await records.set('profile', { ...records.get('profile'), name: name.trim() });
+      listeners.notify();
+    },
+
+    strands: () => summaries,
+
+    async createStrand(name) {
+      try {
+        await model.start();
+        const node = requireNode();
+        const strandId = await foundScoreStrand(node);
+        const strand = await opened(node, strandId);
+        if (!strand) return fail('failed', 'The strand started without a database');
+        await remember(strandId, { name: name.trim(), founded: true, lastActive: new Date().toISOString() });
+        const named = await strand.setName(name);
+        if (!named.ok) return named;
+        const registered = await strand.setPlayerName(records.get('profile').name ?? '');
+        return registered.ok ? ok(strandId) : registered;
+      } catch (error) {
+        return refusal(error);
+      }
+    },
+
+    join,
+
+    strand: strandId => open.get(strandId)?.strand ?? null,
+
+    watch(strandId, onChange) {
+      let watched: OpenStrand['database'] | null = null;
+      let stop: (() => void) | null = null;
+      const follow = (): void => {
+        const database = open.get(strandId)?.database ?? null;
+        if (database === watched) return;
+        stop?.();
+        stop = null;
+        watched = database;
+        if (!database) return;
+        const watch = database.watchTables(TABLES, async () => onChange(), { label: 'score', coalesceMs: 100, backstopMs: BACKSTOP_MS });
+        stop = () => watch.dispose();
+        onChange();
+      };
+      const unsubscribe = listeners.add(follow);
+      follow();
+      return () => { unsubscribe(); stop?.(); };
+    },
+
+    unsent(strandId) {
+      const entries = queueOf(strandId)?.entries() ?? [];
+      const undone = refused.get(strandId) ?? 0;
+      if (!entries.length && !undone) return NOTHING_UNSENT;
+      const scores = records.get('unsent');
+      return { count: entries.length, scores: new Set(entries.flatMap(e => scores[e.transactionId] ?? [])), refused: undone };
+    },
+    clearRefused(strandId) {
+      refused.delete(strandId);
+      listeners.notify();
+    },
+
+    canInvite: strandId => records.get('strands').some(s => s.id === strandId && s.founded === true),
+
+    async invite(strandId): Promise<Result<Invitation>> {
+      try {
+        // Someone can only be let in once everything here has been sent.
+        await drained(strandId);
+        const expiresInMs = INVITATION_HOURS * 3_600_000;
+        const invitation = await inviteToStrand(requireNode(), strandId, { uses: INVITATION_USES, expiresInMs });
+        const name = records.get('strands').find(s => s.id === strandId)?.name;
+        return ok({ link: buildInviteLink(invitation, name), expiresAt: new Date(Date.now() + expiresInMs).toISOString() });
+      } catch (error) {
+        return refusal(error);
+      }
+    },
+
+    makeManager: (strandId, memberKey) => membership(strandId, node => promote(node, strandId, memberKey)),
+
+    removeMember: (strandId, memberKey) => membership(strandId, async node => {
+      const key = await node.getControlDatabase()?.queryStrandPartyKey(strandId);
+      const database = node.getStrand(strandId)?.database;
+      if (!key || !database) throw new Error('The strand is not open');
+      await revokeMember(database.getDatabase(), { managerKeyPair: strandMemberKeyPair(key), memberKey });
+    }),
+
+    async leave(strandId): Promise<LeaveResult> {
+      try {
+        const strand = open.get(strandId)?.strand;
+        if (!strand) return { ok: false, kind: 'failed', message: 'The strand is not open' };
+        if (!(await drained(strandId))) return { ok: false, kind: 'unsent', message: 'Scores are still waiting to be sent' };
+        const [members, managers] = await Promise.all([strand.memberKeys(), strand.managerKeys()]);
+        // The last member can't be taken off a strand, so it is only forgotten.
+        if (members.length > 1) {
+          if (managers.length === 1 && managers[0] === strand.memberKey) {
+            return { ok: false, kind: 'only-manager', message: 'Make someone else a manager first' };
+          }
+          await leaveMembership(requireNode(), strandId);
+        }
+        const forgotten = await model.forget(strandId);
+        return forgotten.ok ? { ok: true } : { ok: false, kind: 'failed', message: forgotten.error.message };
+      } catch (error) {
+        return { ok: false, kind: 'failed', message: messageOf(error) };
+      }
+    },
+
+    async forget(strandId) {
+      try {
+        const node = requireNode();
+        if (records.get('strands').find(s => s.id === strandId)?.founded) {
+          await node.unpublishStrand(strandId, { discardQueued: true });
+        } else {
+          await node.forgetJoinedStrand(strandId, { discardQueued: true });
+        }
+        await dropRecord(strandId);
+        return ok(undefined);
+      } catch (error) {
+        return refusal(error);
+      }
+    },
+
+    hidden: activityId => records.get('hidden')[activityId] ?? [],
+    async setHidden(activityId, playerIds) {
+      await records.set('hidden', { ...records.get('hidden'), [activityId]: [...playerIds] });
+      listeners.notify();
+    },
+
+    relay: () => host.relays()[0] ?? defaultRelay,
+    defaultRelay,
+    async setRelay(address) {
+      try {
+        await host.checkRelay(address);
+        await host.setRelays([address]);
+        refreshStatus();
+        return ok(undefined);
+      } catch (error) {
+        return refusal(error);
+      }
+    },
+  };
+  return model;
+}

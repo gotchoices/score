@@ -35,7 +35,9 @@ export async function startRelay(host = '127.0.0.1'): Promise<{ addr: string; st
  * A person's device: its own party, memory storage, and no way to be reached but the relay, like a
  * phone. It can queue writes on its own disk; `node.setStrandOfflineMode` turns that on for a strand.
  */
-export async function startParty(tag: string, relayAddr: string): Promise<CadreNode> {
+export async function startParty(
+  tag: string, relayAddr: string, mode: 'online' | 'offline' = 'online',
+): Promise<CadreNode> {
   const scopes = new Map<string, OpenNodeStorage>();
   const journals = new Map<string, FileKVStore>();
   const journalRoot = mkdtempSync(join(tmpdir(), `score-${tag}-`));
@@ -67,7 +69,7 @@ export async function startParty(tag: string, relayAddr: string): Promise<CadreN
         if (!journal) journals.set(scope, (journal = new FileKVStore(join(journalRoot, scope))));
         return journal;
       },
-      initialMode: 'online',
+      initialMode: mode,
     },
   });
   await node.start();

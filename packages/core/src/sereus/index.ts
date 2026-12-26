@@ -86,3 +86,6 @@ export async function leaveMembership(node: CadreNode, strandId: string): Promis
   }
   await leaveStrand(db, { memberKeyPair: me });
 }
+
+export { createLiveModel } from './live-model.js';
+export type { NodeHost } from './node-host.js';

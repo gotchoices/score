@@ -82,3 +82,4 @@ export async function openSample(sample: RegularActivity, name = 'Friday rummy')
   }
   return { db, activityId, as: member => new ScoreStrand(db, signer(member)) };
 }
+export { createSampleModel, type SampleOptions } from './sample-model.js';
