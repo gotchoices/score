@@ -15,6 +15,11 @@ describe('invitation links', () => {
     expect(parseInviteLink(`https://sereus.org/score/invite/#${fragment}`)?.invitation).toBe(invitation);
   });
   it('may be a bare invitation', () => expect(parseInviteLink(` ${invitation}\n`)).toEqual({ invitation }));
+  it('may carry a key that makes the newcomer a manager', () => {
+    const managerKey = 'k'.repeat(43);
+    expect(parseInviteLink(buildInviteLink(invitation, 'Table', managerKey))).toEqual({ invitation, strandName: 'Table', managerKey });
+    expect(parseInviteLink(buildInviteLink(invitation, undefined, managerKey))).toEqual({ invitation, managerKey });
+  });
   it('survive a damaged name', () => expect(parseInviteLink(`${invitation}~%E0%A4`)).toEqual({ invitation }));
   it.each(['', 'hello', 'https://example.com/#' + invitation, 'https://sereus.org/score/invite', 'sereus-score://invite/%'])(
     'are not made of %j', text => expect(parseInviteLink(text)).toBeNull());

@@ -14,6 +14,8 @@ export interface Cell {
   edited: boolean;
   /** Members who vouch for the current version. */
   verifiedBy: string[];
+  /** How many photos support the current version. */
+  photos: number;
   /** No score here, in a round that someone else has a score for. */
   blank: boolean;
   /** How to highlight a blank. A suspended player's blanks are not highlighted. */
@@ -116,6 +118,7 @@ export function buildSheet(activity: RegularActivity, viewer: Viewer): Sheet {
         revision: entry?.revision ?? 0,
         edited: (entry?.revision ?? 0) > 1,
         verifiedBy: entry && points !== null ? verifiersOf(verifications, player.id, round, entry.revision) : [],
+        photos: entry ? activity.proofs.filter(p => p.playerId === player.id && p.round === round && p.revision === entry.revision).length : 0,
         blank,
         missing,
         canEnter,

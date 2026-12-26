@@ -10,8 +10,10 @@ export function Members({ route }: ScreenProps<'Members'>) {
   const [renaming, setRenaming] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const { data, reload } = useStrandData(strandId, async strand => {
-    const [players, members, managers] = await Promise.all([strand.players(), strand.memberKeys(), strand.managerKeys()]);
-    return { players, members, managers, me: strand.memberKey };
+    const [players, members, managers, waiting] = await Promise.all([
+      strand.players(), strand.memberKeys(), strand.managerKeys(), strand.waitingManagers(),
+    ]);
+    return { players, members, managers, waiting, me: strand.memberKey };
   });
   if (!data) return <Page>{null}</Page>;
   const nameOf = (key: string) => data.players.find(p => p.id === key)?.name || strings.members.noName;
@@ -35,7 +37,8 @@ export function Members({ route }: ScreenProps<'Members'>) {
         const isManager = data.managers.includes(key);
         const me = key === data.me;
         return (
-          <Row key={key} title={me ? `${nameOf(key)} (${strings.members.you})` : nameOf(key)} highlight={me} right={isManager ? strings.members.manager : undefined}>
+          <Row key={key} title={me ? `${nameOf(key)} (${strings.members.you})` : nameOf(key)} highlight={me}
+            detail={data.waiting.includes(key) ? strings.members.waiting : undefined} right={isManager ? strings.members.manager : undefined}>
             {me && renaming === null ? <Button label={strings.members.rename} kind="plain" onPress={() => setRenaming(nameOf(key))} /> : null}
             {me && renaming !== null ? (
               <>

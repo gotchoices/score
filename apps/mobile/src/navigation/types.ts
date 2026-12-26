@@ -9,7 +9,9 @@ export type Routes = {
   Strand: { strandId: string };
   Invite: { strandId: string };
   Members: { strandId: string };
-  NewGame: { strandId: string };
+  /** With an activity, changes that game instead. */
+  NewGame: { strandId: string; activityId?: string };
+  Photo: { strandId: string; activityId: string; playerId: string; round: number; revision: number };
   Sheet: { strandId: string; activityId: string };
   Players: { strandId: string; activityId: string };
   Settings: undefined;

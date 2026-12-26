@@ -100,6 +100,7 @@ export function Sheet({ navigation, route }: ScreenProps<'Sheet'>) {
         <Popup title={game.name} onClose={() => setOpen(null)}>
           <Txt muted>{settings.win === 'high' ? strings.sheet.highWins : settings.win === 'low' ? strings.sheet.lowWins : strings.sheet.noWinner}</Txt>
           {item(strings.sheet.players, () => { setOpen(null); navigation.navigate('Players', { strandId, activityId }); }, 'menu-players')}
+          {game.mine ? item(strings.sheet.edit, () => { setOpen(null); navigation.navigate('NewGame', { strandId, activityId }); }, 'menu-edit') : null}
           {mine.filter(column => blanksToFill(sheet, column.player.id).length)
             .map(column => <Button key={column.player.id} label={`${strings.sheet.fill}${mine.length > 1 ? ` (${column.player.name})` : ''}`} kind="secondary" onPress={() => { void fill(column); }} testID="menu-fill" />)}
           {isMember ? item(sheet.finished ? strings.sheet.reopen : strings.sheet.finish, () => { void setFinished(!sheet.finished); }, 'menu-finish') : null}
@@ -117,8 +118,12 @@ export function Sheet({ navigation, route }: ScreenProps<'Sheet'>) {
       );
     }
     return (
-      <ScoreDetails game={game} column={column} cell={cell} memberKey={strand.memberKey} unsent={unsent.has(scoreKey(activityId, column.player.id, cell.round))}
+      <ScoreDetails game={game} strand={strand} column={column} cell={cell} memberKey={strand.memberKey} unsent={unsent.has(scoreKey(activityId, column.player.id, cell.round))}
         onEdit={() => setOpen({ ...open, kind: 'enter' })}
+        onAddPhoto={() => {
+          setOpen(null);
+          navigation.navigate('Photo', { strandId, activityId, playerId: column.player.id, round: cell.round, revision: cell.revision });
+        }}
         onClear={async () => {
           if (!(await confirm(strings.score.clear, strings.score.clearBody, strings.score.clear, true))) return;
           if (report(await strand.setScore(activityId, column.player.id, cell.round, null))) setOpen(null);

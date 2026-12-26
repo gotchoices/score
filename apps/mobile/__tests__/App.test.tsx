@@ -21,9 +21,9 @@ async function open(options: SampleOptions = {}, link: string | null = null) {
   });
 }
 /** Waits for something to be on the screen, since the sample's databases take a moment. */
-async function until<T>(read: () => T | undefined | false): Promise<T> {
+async function until<T>(read: () => T | undefined | false | Promise<T | undefined | false>): Promise<T> {
   for (let i = 0; i < 200; i++) {
-    const found = read();
+    const found = await read();
     if (found) return found;
     await act(() => pause(25));
   }
@@ -162,4 +162,46 @@ test('starting a strand names it, and leads to inviting', async () => {
 test('being offline is said, and unsent scores are marked', async () => {
   await open({ connected: false });
   await sees(strings.status.offline);
+});
+
+test('the creator can rename a game and change who wins', async () => {
+  await open({ viewer: 'ann' });
+  await openGame();
+  await press('game-menu');
+  await press('menu-edit');
+  await until(() => app.root.findAll(n => n.props.testID === 'game-name' && n.props.value === 'Friday rummy').length > 0);
+  await type('game-name', 'Late rummy');
+  await press('create-game');
+  await until(async () => (await model.strand('sample')!.game('sample'))?.name === 'Late rummy');
+  await until(() => byId('sheet-rows'));
+});
+
+test('only the creator is offered that', async () => {
+  await open();
+  await openGame();
+  await press('game-menu');
+  await until(() => byId('menu-players'));
+  expect(byId('menu-edit')).toBeUndefined();
+});
+
+test('a manager invitation is explained first, and is not the default', async () => {
+  await open();
+  await press('strand-row');
+  await press('open-invite');
+  await sees(strings.invite.body);
+  const choice = app.root.findAll(n => n.props.accessibilityRole === 'radio' && n.props.onPress).at(-1)!;
+  await act(async () => { choice.props.onPress(); });
+  await press('make-manager-invite');
+  await until(() => app.root.findAll(n => (n.type as unknown) === 'QRCode' && String(n.props.value).endsWith('k'.repeat(43))).length > 0);
+  expect(Alert.alert).toHaveBeenCalledWith(strings.invite.managerMake, strings.invite.managerExplain, expect.anything(), expect.anything());
+});
+
+test('a photo marks the score, and opens from its details', async () => {
+  await open();
+  const strand = model.strand('sample')!;
+  expect((await strand.addPhoto('sample', strand.memberKey, 1, 1, Uint8Array.of(255, 216, 255))).ok).toBe(true);
+  await openGame();
+  await seesCell('Bob, Round 1, 15, has a photo');
+  await press('cell-Bob-1');
+  await press('photo');
 });

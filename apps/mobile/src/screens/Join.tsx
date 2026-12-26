@@ -1,6 +1,7 @@
-import { type JoinErrorKind, type JoinStage, parseInviteLink } from '@score/core';
+import { type InviteLink, type JoinErrorKind, type JoinStage, parseInviteLink } from '@score/core';
 import { strings } from '@score/resources';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Alert } from 'react-native';
 import { report, useModel } from '../model';
 import type { ScreenProps } from '../navigation/types';
 import { Banner, Button, Busy, Field, Page, Txt } from '../ui';
@@ -12,7 +13,7 @@ export function Join({ navigation, route }: ScreenProps<'Join'>) {
   const link = route.params?.link;
   const [text, setText] = useState('');
   const parsed = link ? parseInviteLink(link) : null;
-  if (link && parsed) return <Joining key={link} navigation={navigation} invitation={parsed.invitation} strandName={parsed.strandName} />;
+  if (link && parsed) return <Joining key={link} navigation={navigation} link={parsed} />;
   return (
     <Page>
       {link ? <Banner tone="warning" text={strings.join.errors['not-an-invitation']} /> : null}
@@ -25,9 +26,8 @@ export function Join({ navigation, route }: ScreenProps<'Join'>) {
   );
 }
 
-function Joining({ navigation, invitation, strandName }: {
-  navigation: ScreenProps<'Join'>['navigation']; invitation: string; strandName: string | undefined;
-}) {
+function Joining({ navigation, link }: { navigation: ScreenProps<'Join'>['navigation']; link: InviteLink }) {
+  const { strandName } = link;
   const model = useModel();
   const [name, setName] = useState(model.profileName() ?? '');
   const [stage, setStage] = useState<JoinStage>('connecting');
@@ -49,7 +49,7 @@ function Joining({ navigation, invitation, strandName }: {
     setSlow(false);
     const timer = setTimeout(() => { if (mounted.current) setSlow(true); }, SLOW_MS);
     let isNew = false;
-    const result = await model.join(invitation, next => { isNew = true; if (mounted.current) setStage(next); })
+    const result = await model.join(link, next => { isNew = true; if (mounted.current) setStage(next); })
       .catch((error: unknown) => ({ ok: false as const, kind: 'failed' as const, message: String(error) }));
     clearTimeout(timer);
     running.current = false;
@@ -57,9 +57,13 @@ function Joining({ navigation, invitation, strandName }: {
     if (!result.ok) {
       console.warn(`[score] join failed: ${result.kind}: ${result.message}`);
       setFailure(result.kind);
-    } else if (!isNew) enter(result.strandId);
-    else setStrandId(result.strandId);
-  }, [model, invitation, enter]);
+    } else {
+      if (result.manager === 'used') Alert.alert(strings.join.managerUsed);
+      if (isNew) setStrandId(result.strandId);
+      else enter(result.strandId);
+    }
+    // The link is parsed again on each render, but `key` above gives each link its own component.
+  }, [model, enter]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     mounted.current = true;

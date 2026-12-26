@@ -28,7 +28,7 @@ export const fail = (kind: ErrorKind, message: string): Result<never> => ({ ok: 
 
 /** The database names the rule that refused a write. */
 const RULES: [RegExp, ErrorKind][] = [
-  [/\b(ByManager|CreatorIsManager)\b/, 'not-manager'],
+  [/\b(ByManager|CreatorIsManager|WithdrawnByManager)\b/, 'not-manager'],
   [/\bNotOwnEntry\b/, 'own-entry'],
   [/\bNotCleared\b/, 'no-score'],
   [/\bPurgeAgreed\b/, 'still-in-use'],

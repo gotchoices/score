@@ -34,6 +34,18 @@ export interface Verification {
   at: string;
 }
 
+/** A photo supporting one version of a score. */
+export interface Proof {
+  id: string;
+  playerId: string;
+  round: number;
+  /** The score revision it applies to. */
+  revision: number;
+  /** Names the photo's bytes, which are kept beside the database. */
+  photo: string;
+  at: string;
+}
+
 export interface ActivityEvent {
   id: string;
   seq: number;
@@ -58,5 +70,6 @@ export interface RegularActivity {
   participation: readonly Participation[];
   entries: readonly ScoreEntry[];
   verifications: readonly Verification[];
+  proofs: readonly Proof[];
   events: readonly ActivityEvent[];
 }

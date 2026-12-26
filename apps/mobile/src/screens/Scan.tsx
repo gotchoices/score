@@ -1,22 +1,17 @@
 import { parseInviteLink } from '@score/core';
 import { strings } from '@score/resources';
-import React, { useEffect, useRef, useState } from 'react';
-import { Linking, StyleSheet, View } from 'react-native';
+import React, { useRef, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Camera, useCameraDevice, useCameraPermission, useCodeScanner } from 'react-native-vision-camera';
+import { Camera, useCodeScanner } from 'react-native-vision-camera';
 import type { ScreenProps } from '../navigation/types';
-import { Button, Page, Txt } from '../ui';
+import { Txt } from '../ui';
+import { CameraAccess } from '../ui/CameraAccess';
 
 export function Scan({ navigation }: ScreenProps<'Scan'>) {
-  const { hasPermission, requestPermission } = useCameraPermission();
-  const device = useCameraDevice('back');
   const insets = useSafeAreaInsets();
-  const [refused, setRefused] = useState(false);
   const [wrong, setWrong] = useState(false);
   const found = useRef(false);
-
-  const ask = async () => setRefused(!(await requestPermission()));
-  useEffect(() => { if (!hasPermission) void ask(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const codeScanner = useCodeScanner({
     codeTypes: ['qr'],
@@ -29,25 +24,19 @@ export function Scan({ navigation }: ScreenProps<'Scan'>) {
     },
   });
 
-  if (!hasPermission) {
-    return (
-      <Page>
-        <Txt>{strings.join.cameraOff}</Txt>
-        <Button label={refused ? strings.join.openSettings : strings.join.allowCamera}
-          onPress={() => { if (refused) void Linking.openSettings(); else void ask(); }} />
-      </Page>
-    );
-  }
-  if (!device) return <Page><Txt>{strings.join.noCamera}</Txt></Page>;
   // The preview fills the screen because some Android phones show nothing if it is clipped (found in Chat).
   return (
-    <View style={styles.screen}>
-      <Camera style={StyleSheet.absoluteFill} device={device} isActive codeScanner={codeScanner} />
-      <View style={styles.guide} pointerEvents="none"><View style={styles.frame} /></View>
-      <View style={[styles.caption, { paddingBottom: 20 + insets.bottom }]}>
-        <Txt center color="#ffffff" accessibilityLiveRegion="polite">{wrong ? strings.join.notInvitation : strings.join.pointCamera}</Txt>
-      </View>
-    </View>
+    <CameraAccess why={strings.join.cameraOff} none={strings.join.noCamera}>
+      {device => (
+        <View style={styles.screen}>
+          <Camera style={StyleSheet.absoluteFill} device={device} isActive codeScanner={codeScanner} />
+          <View style={styles.guide} pointerEvents="none"><View style={styles.frame} /></View>
+          <View style={[styles.caption, { paddingBottom: 20 + insets.bottom }]}>
+            <Txt center color="#ffffff" accessibilityLiveRegion="polite">{wrong ? strings.join.notInvitation : strings.join.pointCamera}</Txt>
+          </View>
+        </View>
+      )}
+    </CameraAccess>
   );
 }
 

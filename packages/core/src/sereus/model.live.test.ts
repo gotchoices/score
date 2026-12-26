@@ -63,7 +63,7 @@ describe('the live model', () => {
     const parsed = parseInviteLink(link)!;
     expect(parsed.strandName).toBe('Friends Rummy Group');
     const stages: string[] = [];
-    expect(await bob.join(parsed.invitation, stage => stages.push(stage))).toEqual({ ok: true, strandId });
+    expect(await bob.join(parsed, stage => stages.push(stage))).toEqual({ ok: true, strandId });
     expect(stages).toEqual(['connecting', 'opening']);
     expect(await bob.strand(strandId)!.setPlayerName('Bobby')).toEqual({ ok: true, value: undefined });
     await until(async () => bob.strands()[0]?.name === 'Friends Rummy Group', "the strand's name");
@@ -73,12 +73,12 @@ describe('the live model', () => {
 
   it('opens a strand it is already on', async () => {
     const stages: string[] = [];
-    expect(await bob.join(parseInviteLink(link)!.invitation, stage => stages.push(stage))).toEqual({ ok: true, strandId });
+    expect(await bob.join(parseInviteLink(link)!, stage => stages.push(stage))).toEqual({ ok: true, strandId });
     expect(stages).toEqual([]);
   });
 
   it('refuses what is not an invitation', async () => {
-    expect(await bob.join('A'.repeat(60), () => undefined)).toMatchObject({ ok: false, kind: 'not-an-invitation' });
+    expect(await bob.join({ invitation: 'A'.repeat(60) }, () => undefined)).toMatchObject({ ok: false, kind: 'not-an-invitation' });
   });
 
   it('marks a score until it is sent, and tells the other side', async () => {
@@ -103,13 +103,40 @@ describe('the live model', () => {
     await until(() => ann.strands()[0]?.activeGame === 'Friday rummy', 'the game in the list');
   });
 
+  it('carries a photo to another member', async () => {
+    const photo = Uint8Array.from({ length: 150_000 }, (_, i) => (i * 31) % 251);
+    const strand = bob.strand(strandId)!;
+    expect(await strand.addPhoto(game, strand.memberKey, 1, 1, photo)).toMatchObject({ ok: true });
+    const seen = () => ann.strand(strandId)!.regular(game).then(a => a!.proofs[0]);
+    await until(async () => !!(await seen()), 'Ann to see that there is a photo');
+    let bytes: Uint8Array | null = null;
+    await until(async () => !!(bytes = await ann.strand(strandId)!.photo((await seen())!.photo)), 'the photo itself');
+    expect(bytes).toEqual(photo);
+  });
+
+  it('makes a manager of whoever uses a manager invitation, once', async () => {
+    const [carl, dora] = await Promise.all([modelFor('Carl'), modelFor('Dora')]) as [ScoreModel, ScoreModel];
+    const invited = await ann.invite(strandId, 'manager');
+    if (!invited.ok) throw new Error(invited.error.message);
+    const managerLink = parseInviteLink(invited.value.link)!;
+    expect(managerLink.managerKey).toBeTruthy();
+    expect(await carl.join(managerLink, () => undefined)).toEqual({ ok: true, strandId, manager: 'waiting' });
+    const carlKey = carl.strand(strandId)!.memberKey;
+    await until(async () => (await ann.strand(strandId)!.managerKeys()).includes(carlKey), 'Carl to become a manager');
+    expect(await dora.join(managerLink, () => undefined)).toMatchObject({ ok: false, kind: 'spent' });
+    await until(async () => (await carl.strand(strandId)!.managerKeys()).includes(carlKey), 'Carl to know it');
+    expect(await carl.leave(strandId)).toEqual({ ok: true });
+    await until(async () => (await ann.strand(strandId)!.memberKeys()).length === 2, 'Carl to be gone');
+  });
+
   it('will not leave a strand without a manager', async () => {
     expect(await ann.leave(strandId)).toMatchObject({ ok: false, kind: 'only-manager' });
   });
 
   it('makes a manager, who can then remove a member', async () => {
     const bobKey = bob.strand(strandId)!.memberKey;
-    expect(await ann.makeManager(strandId, bobKey)).toEqual({ ok: true, value: undefined });
+    const made = await ann.makeManager(strandId, bobKey);
+    if (!made.ok) throw new Error(made.error.message);
     await until(async () => (await bob.strand(strandId)!.managerKeys()).length === 2, 'two managers');
     expect(await ann.leave(strandId)).toEqual({ ok: true });
     expect(ann.strands()).toEqual([]);

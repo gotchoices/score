@@ -1,24 +1,24 @@
 import {
   type CadreNode, FormationRejectedError, FormationUnreachableError, revokeMember, strandMemberKeyPair,
-  type StrandInstance, type StrandRow,
+  parseBlobRef, type StrandInstance, type StrandRow,
 } from '@serfab/cadre-core';
 import { attachStrandWhenWritable } from '@serfab/cadre-core/edge-node';
 import { fail, ok, refusal, type Result } from '../backend/result.js';
-import { type FollowScores, ScoreStrand } from '../backend/score-strand.js';
+import { type FollowScores, type PhotoStore, ScoreStrand } from '../backend/score-strand.js';
 import { Listeners } from '../app/listeners.js';
 import {
   type Invitation, type JoinErrorKind, type JoinResult, type JoinStage, type LeaveResult, type ModelStatus, scoreKey,
   type ScoreModel, type StrandSummary, type Unsent,
 } from '../app/score-model.js';
 import { DeviceRecords, type KnownStrand, type TextStore } from '../app/store.js';
-import { buildInviteLink } from '../protocol/invite-link.js';
+import { buildInviteLink, type InviteLink } from '../protocol/invite-link.js';
 import { newId } from '../protocol/new-id.js';
 import { foundScoreStrand, getScoreSAppConfig, inviteToStrand, leaveMembership, promote, SCORE_SAPP_ID } from './index.js';
 import type { NodeHost } from './node-host.js';
 
 const TABLES = [
   'App.StrandInfo', 'App.Player', 'App.Activity', 'App.ActivityEvent', 'App.ActivityRemoval', 'App.Participation',
-  'App.ScoreEntry', 'App.Verification', 'Strand.Member', 'Strand.Manager',
+  'App.ScoreEntry', 'App.Verification', 'App.Proof', 'App.ManagerClaim', 'Strand.Member', 'Strand.Manager',
 ];
 /** Reads again this often, for changes that arrive without an event: while a screen is watching, and otherwise. */
 const BACKSTOP_MS = 4000;
@@ -29,6 +29,7 @@ const JOIN_PATIENCE_MS = 120_000;
 const JOIN_RETRY_MS = 2500;
 /** Membership changes wait for unsent scores to go first. */
 const DRAIN_MS = 15_000;
+const PHOTO_TIMEOUT_MS = 30_000;
 
 const NOTHING_UNSENT: Unsent = { count: 0, scores: new Set(), refused: 0 };
 const wait = (ms: number): Promise<void> => new Promise(resolve => { setTimeout(resolve, ms); });
@@ -115,6 +116,40 @@ export function createLiveModel(host: NodeHost, store: TextStore, defaultRelay: 
     };
   }
 
+  /** Photos go through whichever database the strand has now. */
+  const photosOf = (strandId: string): PhotoStore => {
+    const blobs = () => {
+      const service = host.node?.getStrand(strandId)?.database?.blobs;
+      if (!service) throw new Error('The strand is not open');
+      return service;
+    };
+    return {
+      async put(bytes) {
+        const { ref } = await blobs().put((async function* () { yield bytes; })());
+        return ref;
+      },
+      async get(ref) {
+        const parts: Uint8Array[] = [];
+        for await (const part of blobs().read(parseBlobRef(ref), { signal: AbortSignal.timeout(PHOTO_TIMEOUT_MS) })) parts.push(part);
+        const all = new Uint8Array(parts.reduce((size, part) => size + part.length, 0));
+        let at = 0;
+        for (const part of parts) { all.set(part, at); at += part.length; }
+        return all;
+      },
+    };
+  };
+
+  /** Makes managers of members who used a manager invitation. Any manager's app may do it, so another may be first. */
+  async function confirmManagers(strandId: string, strand: ScoreStrand): Promise<void> {
+    const [managers, waiting] = await Promise.all([strand.managerKeys(), strand.waitingManagers()]);
+    if (!managers.includes(strand.memberKey)) return;
+    for (const key of waiting) {
+      const made = await model.makeManager(strandId, key);
+      if (!made.ok) console.info(`[score] could not confirm a manager: ${made.error.message}`);
+    }
+  }
+  const confirming = new Set<string>();
+
   function settled(transactionId: string): void {
     const { [transactionId]: scores, ...rest } = records.get('unsent');
     if (scores) void records.set('unsent', rest);
@@ -136,7 +171,7 @@ export function createLiveModel(host: NodeHost, store: TextStore, defaultRelay: 
     const key = await node.getControlDatabase()?.queryStrandPartyKey(strandId);
     if (!key) return null;
     const strand = new ScoreStrand(
-      instance.database.getDatabase(), strandMemberKeyPair(key), newId, () => new Date().toISOString(), follower(strandId));
+      instance.database.getDatabase(), strandMemberKeyPair(key), newId, () => new Date().toISOString(), follower(strandId), photosOf(strandId));
     open.set(strandId, { database: instance.database, strand });
     // For the list. Sereus ends the subscription when it closes this database.
     instance.database.watchTables(TABLES, () => summarize(strandId).catch(() => undefined), {
@@ -155,6 +190,9 @@ export function createLiveModel(host: NodeHost, store: TextStore, defaultRelay: 
     if (!records.get('strands').some(s => s.id === strandId)) return;
     const activeGame = activities.find(a => !a.finished && !a.removed)?.name;
     await remember(strandId, { ...(name ? { name } : {}), activeGame, ...(lastActive ? { lastActive } : {}) });
+    if (confirming.has(strandId)) return;
+    confirming.add(strandId);
+    try { await confirmManagers(strandId, strand); } finally { confirming.delete(strandId); }
   }
 
   /** Attaches a strand and waits until it can be used, however many callers ask. */
@@ -258,17 +296,26 @@ export function createLiveModel(host: NodeHost, store: TextStore, defaultRelay: 
     return error.retryable ? 'busy' : 'refused';
   };
 
-  async function join(text: string, onStage: (stage: JoinStage) => void): Promise<JoinResult> {
+  /** Uses the link's manager key, if it has one, now that the strand is open. */
+  async function joined(strandId: string, link: InviteLink): Promise<JoinResult> {
+    const strand = open.get(strandId)?.strand;
+    if (!link.managerKey || !strand || (await strand.managerKeys()).includes(strand.memberKey)) return { ok: true, strandId };
+    const claimed = await strand.claimManager(link.managerKey);
+    if (!claimed.ok) console.info(`[score] manager invitation: ${claimed.error.message}`);
+    return { ok: true, strandId, manager: claimed.ok ? 'waiting' : 'used' };
+  }
+
+  async function join(link: InviteLink, onStage: (stage: JoinStage) => void): Promise<JoinResult> {
     await model.start();
     const node = requireNode();
     let invitation: ReturnType<CadreNode['decodeInvitation']>;
     try {
-      invitation = node.decodeInvitation(text);
+      invitation = node.decodeInvitation(link.invitation);
     } catch (error) {
       return { ok: false, kind: 'not-an-invitation', message: messageOf(error) };
     }
     const already = records.get('joined')[invitation.token];
-    if (already && records.get('strands').some(s => s.id === already)) return { ok: true, strandId: already };
+    if (already && records.get('strands').some(s => s.id === already)) return joined(already, link);
     if (invitation.sAppId !== SCORE_SAPP_ID) return { ok: false, kind: 'not-an-invitation', message: 'For another app' };
     if (new Date(invitation.expiration).getTime() < Date.now()) return { ok: false, kind: 'spent', message: 'Expired' };
 
@@ -298,7 +345,7 @@ export function createLiveModel(host: NodeHost, store: TextStore, defaultRelay: 
       await attach({
         Id: strandId, Type: 'c', MemberPrivateKey: formed.memberPrivateKey ?? null, FounderOwnerKey: null, FounderPeerId: null,
       }, false);
-      return { ok: true, strandId };
+      return await joined(strandId, link);
     } catch (error) {
       return { ok: false, kind: 'failed', message: messageOf(error) };
     }
@@ -391,14 +438,22 @@ export function createLiveModel(host: NodeHost, store: TextStore, defaultRelay: 
 
     canInvite: strandId => records.get('strands').some(s => s.id === strandId && s.founded === true),
 
-    async invite(strandId): Promise<Result<Invitation>> {
+    async invite(strandId, kind = 'member'): Promise<Result<Invitation>> {
       try {
-        // Someone can only be let in once everything here has been sent.
-        await drained(strandId);
         const expiresInMs = INVITATION_HOURS * 3_600_000;
-        const invitation = await inviteToStrand(requireNode(), strandId, { uses: INVITATION_USES, expiresInMs });
+        const expiresAt = new Date(Date.now() + expiresInMs).toISOString();
+        let managerKey: string | undefined;
+        if (kind === 'manager') {
+          const added = await open.get(strandId)?.strand.addManagerInvite(expiresAt);
+          if (!added) return fail('failed', 'The strand is not open');
+          if (!added.ok) return added;
+          managerKey = added.value;
+        }
+        // Someone can only be let in once everything here has been sent.
+        if (!(await drained(strandId)) && managerKey) return fail('failed', 'The invitation could not be sent yet');
+        const invitation = await inviteToStrand(requireNode(), strandId, { uses: managerKey ? 1 : INVITATION_USES, expiresInMs });
         const name = records.get('strands').find(s => s.id === strandId)?.name;
-        return ok({ link: buildInviteLink(invitation, name), expiresAt: new Date(Date.now() + expiresInMs).toISOString() });
+        return ok({ kind, link: buildInviteLink(invitation, name, managerKey), expiresAt });
       } catch (error) {
         return refusal(error);
       }

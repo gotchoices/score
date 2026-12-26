@@ -28,6 +28,7 @@ const game = (players: Player[], entries: ScoreEntry[], more: Partial<RegularAct
   participation: [],
   entries,
   verifications: [],
+  proofs: [],
   events: [],
   ...more,
 });

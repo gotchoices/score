@@ -1,4 +1,5 @@
 import type { Result } from '../backend/result.js';
+import type { InviteLink } from '../protocol/invite-link.js';
 import type { ScoreStrand } from '../backend/score-strand.js';
 
 /** What the app keeps about a strand on this device, so that a list can be shown before it opens. */
@@ -21,7 +22,11 @@ export interface ModelStatus {
   connected: boolean;
 }
 
+/** A member invitation is for any number of people, and a manager invitation for one. */
+export type InvitationKind = 'member' | 'manager';
+
 export interface Invitation {
+  kind: InvitationKind;
   link: string;
   /** ISO time. */
   expiresAt: string;
@@ -30,7 +35,10 @@ export interface Invitation {
 export type JoinStage = 'connecting' | 'opening';
 
 export type JoinErrorKind = 'not-an-invitation' | 'spent' | 'unreachable' | 'busy' | 'refused' | 'failed';
-export type JoinResult = { ok: true; strandId: string } | { ok: false; kind: JoinErrorKind; message: string };
+export type JoinResult = 
+  /** `manager`: what came of a manager invitation. Until a manager's app confirms it, the newcomer waits. */
+  | { ok: true; strandId: string; manager?: 'waiting' | 'used' }
+  | { ok: false; kind: JoinErrorKind; message: string };
 
 export type LeaveResult =
   | { ok: true }
@@ -71,7 +79,7 @@ export interface ScoreModel {
   /** Starts a strand and registers this person as its first player and manager. */
   createStrand(name: string): Promise<Result<string>>;
   /** Redeems an invitation. The caller then sets the player's name on the strand. */
-  join(invitation: string, onStage: (stage: JoinStage) => void): Promise<JoinResult>;
+  join(link: InviteLink, onStage: (stage: JoinStage) => void): Promise<JoinResult>;
 
   /** The strand's data once it is open, or null. A new object replaces it if Sereus rebuilds the strand. */
   strand(strandId: string): ScoreStrand | null;
@@ -82,7 +90,7 @@ export interface ScoreModel {
 
   /** Only the member who started the strand can make invitations. */
   canInvite(strandId: string): boolean;
-  invite(strandId: string): Promise<Result<Invitation>>;
+  invite(strandId: string, kind?: InvitationKind): Promise<Result<Invitation>>;
   makeManager(strandId: string, memberKey: string): Promise<Result>;
   removeMember(strandId: string, memberKey: string): Promise<Result>;
   /** Takes this person off the strand and forgets it here. */

@@ -65,13 +65,13 @@ export async function createSampleModel(options: SampleOptions = {}): Promise<Sc
       add(id, local, 'ann', name);
       return ok(id);
     },
-    async join(_invitation, onStage) {
+    async join(link, onStage) {
       onStage('connecting');
       if (!connected) return { ok: false, kind: 'unreachable', message: 'No connection' };
       onStage('opening');
       const id = newId();
       add(id, await openSample(samples.lateArrival, gameName), 'dan', 'Friends Rummy Group', gameName);
-      return { ok: true, strandId: id };
+      return { ok: true, strandId: id, ...(link.managerKey ? { manager: 'waiting' as const } : {}) };
     },
     strand: id => open.get(id) ?? null,
     watch(_id, onChange) {
@@ -82,8 +82,8 @@ export async function createSampleModel(options: SampleOptions = {}): Promise<Sc
     unsent: () => unsent,
     clearRefused() { unsent = { ...unsent, refused: 0 }; listeners.notify(); },
     canInvite: () => true,
-    invite: async () => ok({
-      link: buildInviteLink(SAMPLE_INVITATION, 'Friends Rummy Group'), expiresAt: new Date(Date.now() + 86_400_000).toISOString(),
+    invite: async (_id, kind = 'member') => ok({
+      kind, link: buildInviteLink(SAMPLE_INVITATION, 'Friends Rummy Group', kind === 'manager' ? 'k'.repeat(43) : undefined), expiresAt: new Date(Date.now() + 86_400_000).toISOString(),
     }),
     makeManager: () => only('Not available with sample data'),
     removeMember: () => only('Not available with sample data'),

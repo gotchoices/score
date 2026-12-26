@@ -10,6 +10,7 @@ import { Join } from '../screens/Join';
 import { Members } from '../screens/Members';
 import { NewGame } from '../screens/NewGame';
 import { NewStrand } from '../screens/NewStrand';
+import { Photo } from '../screens/Photo';
 import { Players } from '../screens/Players';
 import { Scan } from '../screens/Scan';
 import { Settings } from '../screens/Settings';
@@ -60,6 +61,7 @@ export function Navigation({ initialLink }: { initialLink: string | null }) {
         <Stack.Screen name="Members" component={Members} options={{ title: strings.members.title }} />
         <Stack.Screen name="NewGame" component={NewGame} options={{ title: strings.newGame.title }} />
         <Stack.Screen name="Sheet" component={Sheet} options={{ title: '' }} />
+        <Stack.Screen name="Photo" component={Photo} options={{ title: strings.photo.title }} />
         <Stack.Screen name="Players" component={Players} options={{ title: strings.players.title }} />
         <Stack.Screen name="Settings" component={Settings} options={{ title: strings.settings.title }} />
       </Stack.Navigator>

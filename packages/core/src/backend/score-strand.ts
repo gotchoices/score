@@ -1,10 +1,11 @@
+import { generatePrivateKey, getPublicKey } from '@optimystic/quereus-plugin-crypto';
 import type { Database, SqlValue } from '@quereus/quereus';
 import { isFinished } from '../model/history.js';
 import { blanksToFill, buildSheet, type Sheet } from '../model/sheet.js';
 import type { Player, RegularActivity, RegularSettings } from '../model/types.js';
 import { newId } from '../protocol/new-id.js';
-import { signRow, type Signer } from '../protocol/sign.js';
-import { type ColumnValue, SIGNED_COLUMNS, type SignedTable } from '../protocol/signed-fields.js';
+import { signRow, type Signer, signValues } from '../protocol/sign.js';
+import { type ColumnValue, SIGNED_COLUMNS, type SignedTable, withdrawInviteFields } from '../protocol/signed-fields.js';
 import { fail, ok, refusal, type Result } from './result.js';
 
 type Row = Record<string, ColumnValue>;
@@ -26,24 +27,38 @@ export interface ScoreRef { activityId: string; playerId: string; round: number 
 /** Runs a write that enters scores, so that the caller can follow it until it is delivered. */
 export type FollowScores = (scores: ScoreRef[], write: () => Promise<unknown>) => Promise<unknown>;
 
+/** Where photos are kept: outside the rows, which only name them. */
+export interface PhotoStore {
+  /** Keeps a photo and returns the text that names it. */
+  put(bytes: Uint8Array): Promise<string>;
+  /** Fetches a photo from whoever has it. Rejects if nobody who has it can be reached. */
+  get(ref: string): Promise<Uint8Array>;
+}
+
 /** One activity as a screen shows it. */
 export interface Game {
   activity: RegularActivity;
   sheet: Sheet;
   name: string;
+  /** This member created it, so they can rename it or change its settings. */
+  mine: boolean;
   /** This member has removed it from their own list. */
   removed: boolean;
 }
 
 const ATTEMPTS = 4;
 
-/** Reads settings leniently: they come from other members' apps, and the database checks nothing. */
-export function parseRegularSettings(json: string): RegularSettings {
-  let raw: Record<string, unknown> = {};
+function settingsObject(json: string): Record<string, unknown> {
   try {
     const parsed: unknown = JSON.parse(json);
-    if (parsed && typeof parsed === 'object') raw = parsed as Record<string, unknown>;
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) return parsed as Record<string, unknown>;
   } catch { /* treated as no settings */ }
+  return {};
+}
+
+/** Reads settings leniently: they come from other members' apps, and the database checks nothing. */
+export function parseRegularSettings(json: string): RegularSettings {
+  const raw = settingsObject(json);
   const win = raw['win'] === 'low' || raw['win'] === 'none' ? raw['win'] : 'high';
   return Number.isSafeInteger(raw['target']) ? { win, target: raw['target'] as number } : { win };
 }
@@ -61,6 +76,7 @@ export class ScoreStrand {
     private readonly makeId: () => string = newId,
     private readonly now: () => string = () => new Date().toISOString(),
     private readonly follow: FollowScores = (_scores, write) => write(),
+    private readonly photos?: PhotoStore,
   ) {}
 
   get memberKey(): string { return this.me.publicKeyB64; }
@@ -81,6 +97,44 @@ export class ScoreStrand {
 
   async managerKeys(): Promise<string[]> {
     return (await this.rows('select MemberKey from Strand.Manager')).map(r => String(r['MemberKey']));
+  }
+
+  // ── Manager invitations (docs/Schema.md) ────────────────────────────────────
+
+  /** Records a one-time invitation to become a manager. Returns the private key that goes in the link. */
+  async addManagerInvite(expiresAt: string): Promise<Result<string>> {
+    const privateKey = generatePrivateKey('ed25519', 'base64url') as string;
+    const added = await this.insert('ManagerInvite', { Key: publicKeyOf(privateKey), ExpiresAt: expiresAt, SignerKey: this.memberKey });
+    return added.ok ? ok(privateKey) : added;
+  }
+
+  /** Uses a manager invitation. A manager's app then makes this member one. Refused as `conflict` if it was used before. */
+  async claimManager(privateKey: string): Promise<Result> {
+    const row: Row = { InviteKey: publicKeyOf(privateKey), MemberKey: this.memberKey };
+    const [claimed] = await this.rows('select MemberKey from App.ManagerClaim where InviteKey = ?', [row['InviteKey']!]);
+    if (claimed) return claimed['MemberKey'] === this.memberKey ? ok(undefined) : fail('conflict', 'Someone else has used this invitation');
+    const signature = signRow({ privateKeyB64: privateKey, publicKeyB64: String(row['InviteKey']) }, 'ManagerClaim', row);
+    return this.attempt(() => this.db.exec(
+      'insert into App.ManagerClaim (InviteKey, MemberKey, InviteSignature) values (?, ?, ?)', [...Object.values(row), signature] as SqlValue[]));
+  }
+
+  /** Cancels a manager invitation that nobody has used. */
+  withdrawManagerInvite(privateKey: string): Promise<Result> {
+    const key = publicKeyOf(privateKey);
+    return this.attempt(() => this.db.exec(
+      'delete from App.ManagerInvite with context ManagerKey = ?, ManagerSignature = ? where Key = ?',
+      [this.memberKey, signValues(this.me, withdrawInviteFields(key)), key]));
+  }
+
+  /** Members who have used a manager invitation, before it expired, and are not managers yet. */
+  async waitingManagers(): Promise<string[]> {
+    const [claims, members, managers] = await Promise.all([
+      this.rows('select C.MemberKey as MemberKey, I.ExpiresAt as ExpiresAt from App.ManagerClaim C join App.ManagerInvite I on I.Key = C.InviteKey'),
+      this.memberKeys(), this.managerKeys(),
+    ]);
+    const now = this.now();
+    return [...new Set(claims.filter(c => String(c['ExpiresAt']) > now).map(c => String(c['MemberKey'])))]
+      .filter(key => members.includes(key) && !managers.includes(key));
   }
 
   async players(): Promise<Player[]> {
@@ -143,6 +197,19 @@ export class ScoreStrand {
     return created.ok ? ok(id) : created;
   }
 
+  /** Renames an activity and changes how it is ranked. Only its creator can. */
+  async updateRegular(activityId: string, name: string, settings: RegularSettings): Promise<Result> {
+    const [activity] = await this.rows('select Type, CreatorKey, CreatedAt, Settings from App.Activity where Id = ?', [activityId]);
+    if (!activity) return fail('invalid-input', 'There is no such activity');
+    if (activity['CreatorKey'] !== this.memberKey) return fail('not-creator', 'Only its creator can change an activity');
+    // Settings that a newer app wrote, and this one doesn't know, are kept.
+    const { win: _win, target: _target, ...others } = settingsObject(String(activity['Settings']));
+    return this.replace('Activity', { Id: activityId }, {
+      Type: String(activity['Type']), Name: name.trim(), Settings: JSON.stringify({ ...others, ...settings }),
+      CreatorKey: this.memberKey, CreatedAt: String(activity['CreatedAt']),
+    });
+  }
+
   finish(activityId: string): Promise<Result> { return this.addEvent(activityId, 'finish'); }
   reopen(activityId: string): Promise<Result> { return this.addEvent(activityId, 'reopen'); }
 
@@ -177,13 +244,14 @@ export class ScoreStrand {
   /** Everything needed to work out an activity's sheet, or null if there is no such activity. */
   async regular(activityId: string): Promise<RegularActivity | null> {
     const where = 'where ActivityId = ?';
-    const [activity, memberKeys, players, participation, entries, verifications, events] = await Promise.all([
+    const [activity, memberKeys, players, participation, entries, verifications, proofs, events] = await Promise.all([
       this.rows('select Settings from App.Activity where Id = ?', [activityId]),
       this.memberKeys(),
       this.players(),
       this.rows(`select PlayerId, Suspended from App.Participation ${where}`, [activityId]),
       this.rows(`select PlayerId, Round, Revision, Points, At from App.ScoreEntry ${where}`, [activityId]),
       this.rows(`select PlayerId, Round, Revision, VerifierKey, Step, Confirmed, At from App.Verification ${where}`, [activityId]),
+      this.rows(`select Id, PlayerId, Round, Revision, Photo, At from App.Proof ${where}`, [activityId]),
       this.rows(`select Id, Seq, Kind, MemberKey, At from App.ActivityEvent ${where}`, [activityId]),
     ]);
     if (!activity[0]) return null;
@@ -201,6 +269,10 @@ export class ScoreStrand {
         verifierKey: String(r['VerifierKey']), step: Number(r['Step']), confirmed: Number(r['Confirmed']) === 1,
         at: String(r['At']),
       })),
+      proofs: proofs.map(r => ({
+        id: String(r['Id']), playerId: String(r['PlayerId']), round: Number(r['Round']), revision: Number(r['Revision']),
+        photo: String(r['Photo']), at: String(r['At']),
+      })).sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0)),
       events: events.map(toEvent),
     };
   }
@@ -213,7 +285,7 @@ export class ScoreStrand {
   /** An activity's name, data and sheet, or null if there is no such activity. */
   async game(activityId: string, hidden: readonly string[] = []): Promise<Game | null> {
     const [named, removal, activity] = await Promise.all([
-      this.rows('select Name from App.Activity where Id = ?', [activityId]),
+      this.rows('select Name, CreatorKey from App.Activity where Id = ?', [activityId]),
       this.rows('select Removed from App.ActivityRemoval where ActivityId = ? and MemberKey = ?', [activityId, this.memberKey]),
       this.regular(activityId),
     ]);
@@ -222,6 +294,7 @@ export class ScoreStrand {
       activity,
       sheet: buildSheet(activity, { memberKey: this.memberKey, hidden }),
       name: String(named[0]['Name']),
+      mine: named[0]['CreatorKey'] === this.memberKey,
       removed: Number(removal[0]?.['Removed'] ?? 0) === 1,
     };
   }
@@ -279,6 +352,30 @@ export class ScoreStrand {
         Step: Number(latest?.['Step'] ?? 0) + 1, Confirmed: confirmed ? 1 : 0, At: this.now(),
       });
     });
+  }
+
+  /** Keeps a photo and attaches it to one version of a score that this member keeps. */
+  async addPhoto(activityId: string, playerId: string, round: number, revision: number, bytes: Uint8Array): Promise<Result> {
+    if (!this.photos) return fail('failed', 'Photos are not available');
+    let photo: string;
+    try {
+      photo = await this.photos.put(bytes);
+    } catch (error) {
+      return refusal(error);
+    }
+    return this.insert('Proof', {
+      Id: this.makeId(), ActivityId: activityId, PlayerId: playerId, Round: round, Revision: revision, Photo: photo, At: this.now(),
+    });
+  }
+
+  /** A photo's bytes, or null if nobody who has it can be reached yet. */
+  async photo(ref: string): Promise<Uint8Array | null> {
+    try {
+      return await this.photos?.get(ref) ?? null;
+    } catch (error) {
+      console.info(`[score] a photo is not here yet: ${error instanceof Error ? error.message : String(error)}`);
+      return null;
+    }
   }
 
   private async isFinished(activityId: string): Promise<boolean> {
@@ -349,6 +446,8 @@ export class ScoreStrand {
     return rows;
   }
 }
+
+const publicKeyOf = (privateKey: string): string => getPublicKey(privateKey, 'ed25519', 'base64url', 'base64url') as string;
 
 const toEvent = (r: Record<string, SqlValue>) => ({
   id: String(r['Id']), seq: Number(r['Seq']), kind: r['Kind'] as 'finish' | 'reopen',

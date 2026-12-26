@@ -158,3 +158,60 @@ describe('settings from another app', () => {
     expect(kind(await eve.setScore(activityId, eve.memberKey, 1, 1))).not.toBe('ok');
   });
 });
+
+describe('changing a game', () => {
+  it('is for its creator', async () => {
+    const { as, activityId } = await openSample(samples.fridayRummy);
+    const ann = as('ann');
+    expect((await ann.game(activityId))!.mine).toBe(true);
+    expect((await as('bob').game(activityId))!.mine).toBe(false);
+    expect(kind(await as('bob').updateRegular(activityId, 'Mine', { win: 'high' }))).toBe('not-creator');
+    value(await ann.updateRegular(activityId, ' Late rummy ', { win: 'high', target: 100 }));
+    const game = (await as('bob').game(activityId))!;
+    expect(game.name).toBe('Late rummy');
+    expect(game.activity.settings).toEqual({ win: 'high', target: 100 });
+    expect(game.sheet.columns.find(c => c.player.name === 'Bob')!.rank).toBe(1);
+    value(await ann.updateRegular(activityId, 'Late rummy', { win: 'low' }));
+    expect((await ann.game(activityId))!.activity.settings).toEqual({ win: 'low' });
+  });
+});
+
+describe('manager invitations', () => {
+  const later = (): string => new Date(Date.now() + 3_600_000).toISOString();
+  it('are used once, and leave the newcomer waiting', async () => {
+    const { as } = await openSample(samples.fridayRummy);
+    const [ann, bob, carla] = [as('ann'), as('bob'), as('carla')];
+    expect(kind(await bob.addManagerInvite(later()))).toBe('not-manager');
+    const key = value(await ann.addManagerInvite(later()));
+    value(await bob.claimManager(key));
+    value(await bob.claimManager(key));
+    expect(kind(await carla.claimManager(key))).toBe('conflict');
+    expect(await ann.waitingManagers()).toEqual([bob.memberKey]);
+  });
+  it('count for nothing once expired, and can be withdrawn', async () => {
+    const { as } = await openSample(samples.fridayRummy);
+    const [ann, bob] = [as('ann'), as('bob')];
+    value(await bob.claimManager(value(await ann.addManagerInvite('2020-01-01T00:00:00.000Z'))));
+    expect(await ann.waitingManagers()).toEqual([]);
+    const key = value(await ann.addManagerInvite(later()));
+    expect(kind(await bob.withdrawManagerInvite(key))).toBe('not-manager');
+    value(await ann.withdrawManagerInvite(key));
+    expect((await bob.claimManager(key)).ok).toBe(false);
+  });
+});
+
+describe('photos', () => {
+  it('belong to one version of a score, and come from its keeper', async () => {
+    const { as, activityId } = await openSample(samples.fridayRummy);
+    const [ann, bob] = [as('ann'), as('bob')];
+    const bytes = Uint8Array.of(1, 2, 3);
+    expect(kind(await ann.addPhoto(activityId, bob.memberKey, 1, 1, bytes))).toBe('not-keeper');
+    value(await bob.addPhoto(activityId, bob.memberKey, 1, 1, bytes));
+    const cell = async () => (await ann.sheet(activityId))!.columns.find(c => c.player.name === 'Bob')!.cells[0]!;
+    expect((await cell()).photos).toBe(1);
+    expect(await ann.photo((await ann.regular(activityId))!.proofs[0]!.photo)).toEqual(bytes);
+    expect(await ann.photo('elsewhere')).toBeNull();
+    value(await bob.setScore(activityId, bob.memberKey, 1, 14));
+    expect((await cell()).photos).toBe(0);
+  });
+});

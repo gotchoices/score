@@ -1,6 +1,6 @@
 import { generatePrivateKey, getPublicKey } from '@optimystic/quereus-plugin-crypto';
 import type { Database, SqlValue } from '@quereus/quereus';
-import { ScoreStrand } from '../backend/score-strand.js';
+import { type PhotoStore, ScoreStrand } from '../backend/score-strand.js';
 import type { RegularActivity } from '../model/types.js';
 import { signRow, type Signer } from '../protocol/sign.js';
 import { type ColumnValue, type SignedTable } from '../protocol/signed-fields.js';
@@ -33,6 +33,20 @@ export async function openSample(sample: RegularActivity, name = 'Friday rummy')
   };
   const publicKey = (key: string): string => signers.get(key)?.publicKeyB64 ?? key;
   const keeperOf = (playerId: string): Signer => signer(sample.players.find(p => p.id === playerId)?.keeperKey ?? playerId);
+
+  const photos = new Map<string, Uint8Array>();
+  const photoStore: PhotoStore = {
+    async put(bytes) {
+      const ref = `sample-photo-${photos.size + 1}`;
+      photos.set(ref, bytes);
+      return ref;
+    },
+    async get(ref) {
+      const bytes = photos.get(ref);
+      if (!bytes) throw new Error('This photo is on another device');
+      return bytes;
+    },
+  };
 
   const founder = signer(keepers[0]!);
   const db = await createLocalDatabase(keepers.map(publicKey), [founder.publicKeyB64]);
@@ -71,6 +85,11 @@ export async function openSample(sample: RegularActivity, name = 'Friday rummy')
       VerifierKey: publicKey(v.verifierKey), Step: v.step, Confirmed: v.confirmed ? 1 : 0, At: v.at,
     });
   }
+  for (const p of sample.proofs) {
+    await write('Proof', keeperOf(p.playerId), {
+      Id: p.id, ActivityId: activityId, PlayerId: publicKey(p.playerId), Round: p.round, Revision: p.revision, Photo: p.photo, At: p.at,
+    });
+  }
   for (const e of sample.events) {
     await write('ActivityEvent', signer(e.memberKey), {
       Id: e.id, ActivityId: activityId, Seq: e.seq, Kind: e.kind, MemberKey: publicKey(e.memberKey), At: e.at,
@@ -81,6 +100,6 @@ export async function openSample(sample: RegularActivity, name = 'Friday rummy')
   for (const key of keepers.filter(k => !sample.memberKeys.includes(k))) {
     await db.exec('delete from Strand.Member where Key = ?', [publicKey(key)]);
   }
-  return { db, activityId, as: member => new ScoreStrand(db, signer(member)) };
+  return { db, activityId, as: member => new ScoreStrand(db, signer(member), undefined, undefined, undefined, photoStore) };
 }
 export { createSampleModel, type SampleOptions } from './sample-model.js';

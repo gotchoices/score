@@ -49,6 +49,7 @@ export const strings = {
     notInvitation: "That isn't a Score invitation.",
     joining: (name: string) => `Joining ${name}`, joiningUnnamed: 'Joining a strand',
     nameLabel: 'Your name on this strand', nameNote: 'You can use a different name on each strand.',
+    managerUsed: 'Someone else has already used this manager invitation, so you joined as a member. A manager can still make you one.',
     enter: 'Join', connecting: 'Finding the strand…', opening: 'Copying the scores to this device…', ready: 'Ready.',
     slow: 'This is taking longer than usual. It will keep trying.',
     errors: {
@@ -75,7 +76,10 @@ export const strings = {
     leaveFailed: 'The others could not be told. You can forget the strand on this device, but they will still see you as a member.',
   },
   invite: {
-    title: 'Invite', body: 'Anyone who scans this can join, until it expires.',
+    title: 'Invite', kind: 'Invite as', member: 'Members', managerKind: 'A manager',
+    managerBody: 'For one person. They join as a member, and become a manager once a manager’s app is open to confirm it.',
+    managerExplain: 'A manager can create games, and can remove anyone, including you. Send this only to the person it is for.', managerMake: 'Make a manager invitation',
+    body: 'Anyone who scans this can join, until it expires.',
     expires: (when: string) => `Expires ${when}`, share: 'Send a link', renew: 'Make a new code', making: 'Making an invitation…',
     offline: 'Nobody can join until this device is connected.', failed: "Couldn't make an invitation. Check your connection.",
     joined: 'On the strand', notCancelled: 'Closing this screen doesn’t cancel a code or link that someone already has.',
@@ -84,7 +88,7 @@ export const strings = {
     code: 'QR code of the invitation',
   },
   members: {
-    title: 'Members', you: 'you', manager: 'Manager', noName: 'No name yet', left: 'Has left',
+    title: 'Members', you: 'you', manager: 'Manager', waiting: 'Waiting to become a manager', waitingNote: 'You are waiting to become a manager. That happens when a manager’s app is open. You can play in the meantime.', noName: 'No name yet', left: 'Has left',
     makeManager: 'Make a manager', makeManagerBody: (name: string) => `${name} will be able to create games, and to remove anyone, including you.`,
     remove: 'Remove from the strand',
     removeBody: (name: string) => `${name} will get nothing new, but keeps what is already on their device. Their scores stay in the games.`,
@@ -92,7 +96,7 @@ export const strings = {
     standIn: (keeper: string) => `Scores kept by ${keeper}`,
   },
   newGame: {
-    title: 'New game', label: 'Name of the game', placeholder: 'Friday rummy', wins: 'Which score wins?', high: 'High', low: 'Low', none: 'Neither',
+    title: 'New game', editTitle: 'Change the game', save: 'Save changes', label: 'Name of the game', placeholder: 'Friday rummy', wins: 'Which score wins?', high: 'High', low: 'Low', none: 'Neither',
     target: 'Target score (optional)', targetNote: 'Everyone is told when someone reaches it. The game goes on until you stop.',
     everyone: 'Everyone on the strand is in the game.', standIns: 'Your stand-ins', create: 'Create the game', targetInvalid: 'A target must be a whole number.',
   },
@@ -101,7 +105,7 @@ export const strings = {
     enter: (n: number) => `Enter round ${n}`, enterFor: (name: string, n: number) => `Enter round ${n} for ${name}`,
     empty: 'No scores yet. Enter yours for round 1.', emptyFinished: 'This game finished without any scores.', upToDate: 'You are up to date.',
     finishedBy: (name: string) => `Finished by ${name}`, hidden: (n: number) => `${n} hidden`, suspended: 'Away', target: (name: string, n: number) => `${name} has reached ${n}.`,
-    menu: 'Game options', players: 'Players', finish: 'Finish the game', reopen: 'Reopen the game',
+    menu: 'Game options', edit: 'Change name or settings', players: 'Players', finish: 'Finish the game', reopen: 'Reopen the game',
     finishBody: 'Nobody can enter scores after that, unless someone reopens the game.',
     fill: 'Fill my blanks with zero', fillBody: (n: number, name: string) => `${count(n, 'blank', 'blanks')} for ${name} will become zero.`, fillConfirm: 'Fill',
     remove: 'Remove from my list', restore: 'Put back in my list',
@@ -109,7 +113,7 @@ export const strings = {
     lastRemove: 'Everyone else has removed this game. If you remove it too, it is deleted for good, for everyone.', deleteConfirm: 'Delete for everyone',
     stillKept: (names: string) => `Still in the list of ${names}.`,
     highWins: 'High score wins', lowWins: 'Low score wins', noWinner: 'No ranking', gone: 'This game has been deleted.',
-    cell: { missing: 'missing', missingEarlier: 'missing from an earlier round', blank: 'blank', edited: 'edited', verified: 'verified', unsent: 'not sent yet', you: 'you', enter: 'Double tap to enter' },
+    cell: { missing: 'missing', missingEarlier: 'missing from an earlier round', blank: 'blank', edited: 'edited', verified: 'verified', photo: 'has a photo', unsent: 'not sent yet', you: 'you', enter: 'Double tap to enter' },
   },
   entry: {
     title: (name: string, n: number) => `${name}, round ${n}`, plusMinus: 'Plus or minus', backspace: 'Delete a digit', save: 'Save', total: (n: number) => `Total will be ${n}`, tooLong: 'That number is too long.',
@@ -120,6 +124,11 @@ export const strings = {
     verifiedStep: (name: string) => `Verified by ${name}`, unverifiedStep: (name: string) => `${name} took back the verification`,
     clock: 'Times come from the clock of the device that wrote them.', unsent: 'Not sent yet',
     own: 'Someone else can verify this.',
+    addPhoto: 'Add a photo', photo: 'Photo of the score', photoWaiting: 'This photo has not arrived yet. The person who took it needs to have Score open.', photos: 'Photos',
+  },
+  photo: {
+    title: 'Add a photo', take: 'Take the photo', use: 'Use this photo', retake: 'Take another', saving: 'Saving…',
+    note: 'Everyone on the strand can see it. It can’t be removed later.', camera: 'Score needs the camera to take a photo.', failed: "The photo couldn't be taken. Try again.", noCamera: 'No camera is available on this device.',
   },
   players: {
     title: 'Players', suspend: 'Step away', resume: 'Come back', hide: 'Hide from my view', show: 'Show again', hiddenNote: 'Hidden on this device only. They still count in the ranks.',

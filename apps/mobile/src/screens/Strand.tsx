@@ -4,7 +4,7 @@ import React, { useEffect, useLayoutEffect, useState } from 'react';
 import { confirm, report, useModel, useStrandData } from '../model';
 import type { ScreenProps } from '../navigation/types';
 import { StatusBanner } from '../StatusBanner';
-import { Button, Busy, dateText, listNames, Page, Row, Txt } from '../ui';
+import { Banner, Button, Busy, dateText, listNames, Page, Row, Txt } from '../ui';
 
 export function Strand({ navigation, route }: ScreenProps<'Strand'>) {
   const { strandId } = route.params;
@@ -13,10 +13,10 @@ export function Strand({ navigation, route }: ScreenProps<'Strand'>) {
   const [showRemoved, setShowRemoved] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const { data } = useStrandData(strandId, async strand => {
-    const [activities, players, members, managers] = await Promise.all([
-      strand.activities(), strand.players(), strand.memberKeys(), strand.managerKeys(),
+    const [activities, players, members, managers, waiting] = await Promise.all([
+      strand.activities(), strand.players(), strand.memberKeys(), strand.managerKeys(), strand.waitingManagers(),
     ]);
-    return { activities, players, members, managers, me: strand.memberKey };
+    return { activities, players, members, managers, waiting, me: strand.memberKey };
   });
   useLayoutEffect(() => navigation.setOptions({ title: summary?.name || strings.strands.unnamed }), [navigation, summary?.name]);
 
@@ -53,6 +53,7 @@ export function Strand({ navigation, route }: ScreenProps<'Strand'>) {
   return (
     <>
       <StatusBanner strandId={strandId} />
+      {data.waiting.includes(data.me) ? <Banner text={strings.members.waitingNote} /> : null}
       <Page footer={isManager
         ? <Button label={strings.strand.newGame} onPress={() => navigation.navigate('NewGame', { strandId })} testID="new-game" />
         : <Txt tone="small" muted center>{strings.strand.managersCreate(listNames(managerNames))}</Txt>}

@@ -68,7 +68,7 @@ export function Grid({ sheet, activityId, memberKey, unsent, onPress }: Props) {
     const label = [
       `${column.player.name}, ${strings.sheet.round(round)}`,
       scored ? String(cell.points) : cell.missing === 'strong' ? strings.sheet.cell.missingEarlier : cell.missing === 'mild' ? strings.sheet.cell.missing : strings.sheet.cell.blank,
-      cell.edited ? strings.sheet.cell.edited : '', cell.verifiedBy.length ? strings.sheet.cell.verified : '', waiting ? strings.sheet.cell.unsent : '',
+      cell.edited ? strings.sheet.cell.edited : '', cell.verifiedBy.length ? strings.sheet.cell.verified : '', cell.photos ? strings.sheet.cell.photo : '', waiting ? strings.sheet.cell.unsent : '',
     ].filter(Boolean).join(', ');
     const useful = scored || cell.canEnter || cell.revision > 0;
     return (
@@ -94,6 +94,7 @@ export function Grid({ sheet, activityId, memberKey, unsent, onPress }: Props) {
             : cell.missing === 'mild' ? <Text maxFontSizeMultiplier={1.6} style={[styles.points, { color: c.text }]}>…</Text> : null}
         <View style={styles.corner}>
           {waiting ? <Text style={[styles.mark, { color: c.textMuted }]}>↑</Text> : null}
+          {scored && cell.photos ? <Text style={[styles.mark, { color: c.textMuted }]}>▣</Text> : null}
           {scored && cell.edited ? <Text style={[styles.mark, { color: c.textMuted }]}>✎</Text> : null}
           {cell.verifiedBy.length ? <Text style={[styles.mark, { color: c.success }]}>✓</Text> : null}
         </View>
