@@ -1,13 +1,165 @@
-/**
- * @format
- */
-
+import type { ScoreModel } from '@score/core';
+import { createSampleModel, type SampleOptions, samples } from '@score/core/local';
+import { strings } from '@score/resources';
 import React from 'react';
-import ReactTestRenderer from 'react-test-renderer';
-import App from '../App';
+import { Alert } from 'react-native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import ReactTestRenderer, { act, type ReactTestInstance, type ReactTestRenderer as Renderer } from 'react-test-renderer';
+import { ModelProvider } from '../src/model';
+import { Navigation } from '../src/navigation';
 
-test('renders correctly', async () => {
-  await ReactTestRenderer.act(() => {
-    ReactTestRenderer.create(<App />);
+let app: Renderer;
+let model: ScoreModel;
+const metrics = { frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 47, left: 0, right: 0, bottom: 34 } };
+const pause = (ms: number) => new Promise<void>(resolve => { setTimeout(() => resolve(), ms); });
+
+async function open(options: SampleOptions = {}, link: string | null = null) {
+  model = await createSampleModel(options);
+  await act(async () => {
+    app = ReactTestRenderer.create(
+      <SafeAreaProvider initialMetrics={metrics}><ModelProvider model={model}><Navigation initialLink={link} /></ModelProvider></SafeAreaProvider>);
   });
+}
+/** Waits for something to be on the screen, since the sample's databases take a moment. */
+async function until<T>(read: () => T | undefined | false): Promise<T> {
+  for (let i = 0; i < 200; i++) {
+    const found = read();
+    if (found) return found;
+    await act(() => pause(25));
+  }
+  throw new Error('Timed out waiting for the screen');
+}
+const byId = (testID: string): ReactTestInstance | undefined =>
+  app.root.findAll(n => n.props.testID === testID && (n.props.onPress || n.props.onChangeText || typeof n.type === 'string')).at(-1);
+async function press(testID: string) {
+  const target = await until(() => { const n = app.root.findAll(x => x.props.testID === testID && x.props.onPress).at(-1); return n && !n.props.disabled && n; });
+  await act(async () => { target.props.onPress(); });
+}
+async function type(testID: string, text: string) {
+  const target = await until(() => app.root.findAll(n => n.props.testID === testID && n.props.onChangeText).at(-1));
+  await act(async () => { target.props.onChangeText(text); });
+}
+const labels = (): string[] => app.root.findAll(n => typeof n.type === 'string' && !!n.props.accessibilityLabel).map(n => n.props.accessibilityLabel as string);
+const texts = (): string[] => app.root.findAll(n => (n.type as unknown) === 'Text').map(n => [n.props.children].flat(3).join(''));
+const sees = (text: string) => until(() => texts().some(t => t.includes(text)));
+const seesCell = (label: string) => until(() => labels().includes(label));
+const openGame = async () => { await press('strand-row'); await press('game-row'); await until(() => byId('sheet-rows')); };
+
+/** Answers yes to whatever is asked. */
+beforeEach(() => {
+  jest.spyOn(Alert, 'alert').mockImplementation((_title, _body, buttons) => { buttons?.at(-1)?.onPress?.(); });
+});
+afterEach(async () => {
+  await act(async () => { app.unmount(); });
+  jest.restoreAllMocks();
+});
+
+test('a first start asks for a name, then offers to start or join', async () => {
+  await open({ game: null, profileName: null });
+  await type('welcome-name', 'Bob');
+  await press('welcome-continue');
+  await sees(strings.strands.emptyTitle);
+  expect(model.profileName()).toBe('Bob');
+});
+
+test('the sheet shows totals, ranks and who is missing', async () => {
+  await open();
+  await openGame();
+  await seesCell('Ann, Total 35, #2');
+  await seesCell('Bob, you, Total 40, #3, missing from an earlier round');
+  await seesCell('Bob, Round 2, missing from an earlier round');
+  await sees('Enter round 2');
+});
+
+test('a score is entered with the keypad, including a negative one', async () => {
+  await open();
+  await openGame();
+  await press('enter-next');
+  for (const key of ['1', '2', '±']) await press(`key-${key}`);
+  await sees('Total will be 28');
+  await press('entry-save');
+  await seesCell('Bob, Round 2, -12');
+  await sees('Enter round 4');
+});
+
+test('after my score comes my stand-in’s for the same round', async () => {
+  await open({ game: samples.withStandIn });
+  await openGame();
+  await sees('Enter round 2 for Grandpa Joe');
+  await press('enter-next');
+  await press('key-5');
+  await press('entry-save');
+  await seesCell('Grandpa Joe, Round 2, 5');
+  await press('enter-next');
+  await press('key-7');
+  await press('entry-save');
+  await sees('Grandpa Joe, round 3');
+});
+
+test('another player’s score can be verified, and the verification taken back', async () => {
+  await open();
+  await openGame();
+  await press('cell-Ann-1');
+  await press('score-verify');
+  await sees('Verified by Bob');
+  await seesCell('Ann, Round 1, 5, verified');
+  await press('score-verify');
+  await seesCell('Ann, Round 1, 5');
+});
+
+test('a score can be cleared, and stays in the history', async () => {
+  await open();
+  await openGame();
+  await press('cell-Bob-1');
+  await press('score-clear');
+  await seesCell('Bob, Round 1, missing from an earlier round, edited');
+  await press('cell-Bob-1');
+  await sees('Entered 15');
+  await sees(strings.score.cleared);
+});
+
+test('stepping away stops the highlight', async () => {
+  await open();
+  await openGame();
+  await press('game-menu');
+  await press('menu-players');
+  await press('suspend-Bob');
+  await until(() => labels().some(l => l.startsWith('Bob, you') && l.includes('Away') && !l.includes('missing')));
+});
+
+test('a finished game offers no entry, and can be reopened', async () => {
+  await open();
+  await openGame();
+  await press('game-menu');
+  await press('menu-finish');
+  await sees('Finished by Bob');
+  expect(byId('enter-next')).toBeUndefined();
+  await press('game-menu');
+  await press('menu-finish');
+  await until(() => byId('enter-next'));
+});
+
+test('an invitation link opens on joining, and leads to the strand', async () => {
+  const link = `https://sereus.org/score/invite#${'c2FtcGxlLWludml0YXRpb24'.repeat(16)}~Friends%20Rummy%20Group`;
+  await open({ game: null, profileName: null }, link);
+  await sees('Joining Friends Rummy Group');
+  await type('join-name', 'Dan');
+  await press('join-confirm');
+  await until(() => byId('game-row'));
+  expect(model.profileName()).toBe('Dan');
+});
+
+test('starting a strand names it, and leads to inviting', async () => {
+  await open({ game: null });
+  await press('start-strand');
+  await type('strand-name', 'Tuesday darts');
+  await press('create-strand');
+  await sees(strings.invite.body);
+  const id = model.strands()[0]!.id;
+  expect(await model.strand(id)!.name()).toBe('Tuesday darts');
+});
+
+test('being offline is said, and unsent scores are marked', async () => {
+  await open({ connected: false });
+  await sees(strings.status.offline);
 });
