@@ -32,7 +32,7 @@ Context: "Friday rummy" is in round 8 when Dan arrives.
 - [ ] One action fills all of my own blanks in rounds others have scored
 - [ ] It says how many it will fill, and never changes a score already entered
 - [ ] Zeros filled this way can be edited like any other score
-- [ ] Unfilled blanks don't prevent entering later rounds
+- [ ] Unfilled blanks don't prevent entering later rounds that others have scored
 
 ## Variants
 

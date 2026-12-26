@@ -34,7 +34,6 @@ score/
     core/          schema, model, mock and Sereus implementations, stores
     resources/     text strings, colors, logo
   design/          Appeus stories and specs
-  mock/            shared sample data
   site/            the sereus.org/score pages and app-link files
   test/            Node harness and multi-device tests
   docs/
@@ -61,7 +60,7 @@ NativeScript with Svelte was the first choice for mobile. Sereus's NativeScript 
 | `protocol/` | The schema, app id, schema version, invitation link format, and the exact field list each signature covers |
 | `model/` | The `ScoreModel` interface, result and error types, and pure calculations |
 | `sereus/` | The implementation over a running node |
-| `mock/` | The implementation over sample data |
+| `mock/` | The implementation over sample data, and the sample data |
 | `stores/` | Screen-level state that any UI framework can subscribe to |
 
 ### `ScoreModel`
@@ -73,8 +72,8 @@ NativeScript with Svelte was the first choice for mobile. Sereus's NativeScript 
 | `members` | List, remove, make manager |
 | `players` | Register self, edit name and picture, add stand-ins |
 | `activities` | Create, edit, finish, reopen, remove, restore |
-| `scores` | The sheet, enter, edit, fill blanks with zero, history, suspend, hide |
-| `trust` | Verify a score, add and open proof |
+| `scores` | The sheet, enter, edit, clear, fill blanks with zero, history, suspend, hide |
+| `trust` | Verify a score, take that back, add and open proof |
 | `feedback` | Topics, answers, totals |
 | `profile` | Default name and picture |
 | `settings` | Relay, preferences |

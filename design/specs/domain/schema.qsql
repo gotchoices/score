@@ -1,4 +1,4 @@
--- Sereus Score: sApp schema, DRAFT 1.
+-- Sereus Score: sApp schema, DRAFT 2.
 --
 -- The items Sereus wraps in `declare schema App { ... }` on every score strand. The reasoning is in
 -- docs/Schema.md. This is the only copy: packages/core generates its TypeScript module from it.
@@ -183,8 +183,9 @@ table ActivityEvent (
 -- Regular scoring
 ---------------------------------------------------------------------------------------------------
 
--- A player sitting out of one activity. No row means taking part.
-table PlayerSuspension (
+-- How a player takes part in one activity. With no row, a member takes part and a stand-in does not:
+-- the keeper adds a stand-in to each activity by writing its row. Suspended = 1 is sitting out.
+table Participation (
     ActivityId text,
     PlayerId text,
     Suspended integer check (Suspended in (0, 1)),
@@ -199,20 +200,21 @@ table PlayerSuspension (
     constraint ByKeeper check on insert, update (exists (
         select 1 from Player P join Strand.Member M on M.Key = P.KeeperKey
         where P.Id = new.PlayerId
-            and verify(digest('Score.PlayerSuspension', new.ActivityId, new.PlayerId, new.Suspended, new.Revision),
+            and verify(digest('Score.Participation', new.ActivityId, new.PlayerId, new.Suspended, new.Revision),
                 new.Signature, P.KeeperKey, 'ed25519')
     )),
     constraint PurgeAgreed check on delete (exists (select 1 from PurgeableActivity P where P.Id = old.ActivityId))
 ) with tags ("optimystic.network_watch" = true);
 
 -- Every version of every score. An edit is a new row with the next Revision; the highest is current.
--- The first revision for a round is the entry, the rest are its audit history.
+-- The first revision for a round is the entry, the rest are its audit history. Points is null when the
+-- keeper cleared the score, which makes the round a blank again. The first entry can't be a clearing.
 table ScoreEntry (
     ActivityId text,
     PlayerId text,
     Round integer check (Round >= 1),
     Revision integer check (Revision >= 1),
-    Points integer,
+    Points integer null check (Points is not null or Revision > 1),
     At text,
     Signature text,
     primary key (ActivityId, PlayerId, Round, Revision),
@@ -234,17 +236,20 @@ table ScoreEntry (
     constraint PurgeAgreed check on delete (exists (select 1 from PurgeableActivity P where P.Id = old.ActivityId))
 ) with tags ("optimystic.network_watch" = true);
 
--- A member vouching for one version of a score. It names the Revision, so an edit leaves the old
--- verification behind on the version it was given for.
+-- A member vouching for one version of a score, or taking that back. It names the score's Revision, so
+-- any change to the score leaves the verification behind on the version it was given for. A verifier's
+-- highest Step for that version is the current one: Confirmed = 1 vouches, 0 withdraws.
 table Verification (
     ActivityId text,
     PlayerId text,
     Round integer,
     Revision integer,
     VerifierKey text,
+    Step integer check (Step >= 1),
+    Confirmed integer check (Confirmed in (0, 1) and (Confirmed = 1 or Step > 1)),
     At text,
     Signature text,
-    primary key (ActivityId, PlayerId, Round, Revision, VerifierKey),
+    primary key (ActivityId, PlayerId, Round, Revision, VerifierKey, Step),
     foreign key (ActivityId, PlayerId, Round, Revision) references ScoreEntry(ActivityId, PlayerId, Round, Revision),
     constraint NoUpdate check on update (false),
     -- Not the keeper, who entered the score. A member's own player has that member as keeper, so this
@@ -252,10 +257,22 @@ table Verification (
     constraint NotOwnEntry check on insert (
         not exists (select 1 from Player P where P.Id = new.PlayerId and P.KeeperKey = new.VerifierKey)
     ),
+    constraint NextStep check on insert (
+        new.Step = 1 + coalesce((
+            select max(V.Step) from committed.Verification V
+            where V.ActivityId = new.ActivityId and V.PlayerId = new.PlayerId and V.Round = new.Round
+                and V.Revision = new.Revision and V.VerifierKey = new.VerifierKey
+        ), 0)
+    ),
+    constraint NotCleared check on insert (exists (
+        select 1 from ScoreEntry E
+        where E.ActivityId = new.ActivityId and E.PlayerId = new.PlayerId and E.Round = new.Round
+            and E.Revision = new.Revision and E.Points is not null
+    )),
     constraint ByVerifier check on insert (
         exists (select 1 from Strand.Member M where M.Key = new.VerifierKey)
         and verify(digest('Score.Verification', new.ActivityId, new.PlayerId, new.Round, new.Revision,
-            new.VerifierKey, new.At), new.Signature, new.VerifierKey, 'ed25519')
+            new.VerifierKey, new.Step, new.Confirmed, new.At), new.Signature, new.VerifierKey, 'ed25519')
     ),
     constraint PurgeAgreed check on delete (exists (select 1 from PurgeableActivity P where P.Id = old.ActivityId))
 ) with tags ("optimystic.network_watch" = true);

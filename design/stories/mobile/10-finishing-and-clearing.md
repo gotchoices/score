@@ -29,12 +29,21 @@ Context: The group has decided that round 14 was the last.
 
 4.1. Ann brings the game back before everyone has removed it. It can't be deleted while anyone still has it.
 
+### Alternative Path D: leaving the strand
+
+3.1. Dan is moving away and leaves the strand. The app explains that it will forget the strand, that Dan's name and scores stay for the others, and that Dan would need a new invitation to come back.
+3.2. One game is unfinished, so the app offers to suspend Dan in it first.
+3.3. Dan never removed "Friday rummy", so the others can't delete it until Ann removes Dan from the strand. The app tells them who hasn't removed it.
+
 ## Acceptance Criteria
 
 - [ ] Any member can finish or reopen a game, and everyone sees who did
 - [ ] A finished game shows its final standings and offers no score entry
 - [ ] Removing affects only my own list, and can be undone
 - [ ] A game is deleted only when every current member has removed it
+- [ ] Members who have removed a game can see who still has it
+- [ ] Leaving a strand explains what stays behind, and warns about unsent scores and about being the only manager
+- [ ] Leaving offers to suspend me, and my stand-ins, in unfinished games
 - [ ] The last person is told clearly before that happens, and can stop
 
 ## Variants
@@ -42,7 +51,3 @@ Context: The group has decided that round 14 was the last.
 - happy: finished with one winner
 - edge: a tie for first; finished with scores missing
 - empty: every game removed from my list
-
-## Open
-
-- How does someone leave a strand altogether? The design counts people who have left but doesn't describe leaving. Suggested: anyone can leave, their scores stay, and the last manager is asked to make someone else a manager first.

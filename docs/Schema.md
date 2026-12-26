@@ -13,9 +13,9 @@ This explains the draft in [schema.qsql](../design/specs/domain/schema.qsql).
 | `Activity` | Each game or feedback session | Its creator, a manager | Updated |
 | `ActivityRemoval` | A member's removal of an activity | That member | Updated |
 | `ActivityEvent` | Each finish or reopen | Any member | Insert-only |
-| `PlayerSuspension` | A player sitting out an activity | The keeper | Updated |
+| `Participation` | A stand-in added to an activity, or any player sitting out | The keeper | Updated |
 | `ScoreEntry` | Each version of each score | The keeper | Insert-only |
-| `Verification` | A member vouching for one version | The verifier | Insert-only |
+| `Verification` | A member vouching for one version, or taking that back | The verifier | Insert-only |
 | `Proof` | A photo for one version | The keeper | Insert-only |
 | `Topic` | Each feedback question | The activity's creator | Updated |
 | `Answer` | A person's answer to a topic | Whoever holds its key | Updated |
@@ -60,7 +60,13 @@ The claim's primary key is the invitation, so the first person to use it wins. T
 
 An edit adds a row with the next `Revision`. The highest revision is the current score, and earlier ones are the history. Updating a score row is refused, and deleting one is refused until the whole activity is deleted.
 
-Verifications and proofs name the revision they apply to, so an edit clears them without any extra work.
+Clearing a score adds a revision without points. The round is then a blank again, and the history keeps what was there.
+
+Verifications and proofs name the revision they apply to, so any change to a score clears them without extra work. Taking a verification back adds a row with the next `Step`, so that stays in the history too. A cleared score can't be verified.
+
+## Taking part
+
+With no `Participation` row, a member takes part and a stand-in doesn't. A keeper adds a stand-in to an activity by writing its row, and suspends any player they keep by setting `Suspended`.
 
 Different players never write the same row. If one person's two devices edit the same score at once, one is refused and tries again with the next revision.
 
@@ -87,7 +93,7 @@ A modified app could create several keys and vote several times. Preventing that
 
 `PurgeableActivity` lists the activities that every current member has removed. Delete constraints on each activity-related table require the activity to be on that list. The app that records the last removal then deletes the rows, children first, in a second transaction.
 
-The view judges the state before the transaction begins, so the removals and the activity can be deleted together. Someone who joins late counts as a current member and must remove the activity too.
+The view judges the state before the transaction begins, so the removals and the activity can be deleted together. Someone who joins late counts as a current member and must remove the activity too. So does someone whose app has forgotten the strand, since that changes nothing in the strand. A manager can remove such a member.
 
 Two devices that are out of contact may disagree for a while about who the members are. If someone restores an activity while another device is deleting it, the deletion may win.
 
@@ -114,9 +120,9 @@ An answer's `Value` is a whole number: 0 or 1 for yes/no and raised hand, and a 
 
 ## What has been checked
 
-The draft was loaded into a local Quereus database with stand-in `Strand` tables. All 63 attempts gave the intended result. They covered:
+`packages/core/src/protocol/schema.test.ts` loads the schema into a local Quereus database with stand-in `Strand` tables. It writes every kind of row, and checks that each forbidden write is refused by the rule meant to stop it:
 
-- scoring, editing and verifying as the wrong person, and as a non-member
+- scoring, clearing, editing and verifying as the wrong person, and as a non-member
 - adding players under another member's key
 - creating activities without being a manager, and using a manager invitation twice or without its key
 - reusing revisions and overwriting scores
@@ -128,8 +134,6 @@ Not checked yet:
 - behavior on a live strand with several devices, including the `committed` view used for deletion
 - the real photo column type (`blobref`), for which the test used Quereus's `contentref`
 - speed, especially many answers arriving at once
-
-These checks become permanent tests when `packages/core` exists.
 
 ## Known gaps
 

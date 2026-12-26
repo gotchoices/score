@@ -54,6 +54,15 @@ A manager invitation works for one person because a manager can remove anyone, s
 - Managers are equal: any manager can remove any other, including the creator. The app says so before promoting someone or sharing a manager invitation.
 - For now, only the creator's devices can produce a shareable invitation, a Sereus limit that the app states plainly.
 
+### Leaving
+
+Leaving a strand means that your app forgets it. Nothing changes in the strand: your name and scores stay, and you are still listed as a member. This has consequences that the app deals with or states:
+
+- Before leaving, the app offers to suspend you, and any stand-ins you keep, in unfinished games. Otherwise the others will see you as missing, though they can hide you.
+- An activity you had not removed can't be deleted by the others unless a manager removes you from the strand.
+- If you are the only manager, nobody else will be able to create activities. The app suggests making someone else a manager first.
+- If anything you entered has not been sent, the app says so before you leave.
+
 ### Staying connected
 
 - The app ships with a default relay, which the user can change. A relay passes traffic between devices that can't reach each other directly.
@@ -66,7 +75,8 @@ A manager invitation works for one person because a manager can remove anyone, s
 Any manager can create an activity by choosing a type and a name. Everyone on the strand sees it and is assumed to be taking part. If only some of the group is present, the natural choice is a new strand for those people.
 
 - **Finishing:** any member can mark an activity finished or reopen it. Both are recorded with a name. The app stops offering score entry on a finished activity.
-- **Removing:** removing an activity hides it from your own list, and you can bring it back. When every current member has removed it, its data and photos are deleted for good. The last person is warned before that happens. People who have left the strand don't count.
+- **Presenting:** the web app has a presentation view of any activity, for a projector or a tablet on the table. It is large, updates by itself and has no controls. For a game it shows the standings and scores; for feedback, only the topics the presenter picks, without names unless the presenter chooses to show them.
+- **Removing:** removing an activity hides it from your own list, and you can bring it back. When every current member has removed it, its data and photos are deleted for good. The last person is warned before that happens. Someone who has [left](#leaving) still counts until a manager removes them from the strand.
 
 ## Regular scoring
 
@@ -76,8 +86,8 @@ Players are columns and rounds are rows, with totals and rank always visible. Wi
 
 - The creator chooses whether high or low wins, or neither. An optional target score shows a notice when someone reaches it and does nothing else.
 - Scores are whole numbers and can be negative.
-- Ties share a rank.
-- The average total is shown, which gives a late arrival a sensible number to consider.
+- Ties share a rank. A player is ranked once they have a score.
+- The average total of the players who have scores is shown, which gives a late arrival a sensible number to consider.
 
 ### Rounds
 
@@ -85,7 +95,7 @@ Rounds are not created by anyone. They follow from the scores:
 
 - You see every round that anyone has a score for.
 - You can fill any of your own blanks in those rounds. Once they are full, you get one new blank for the next round.
-- So nobody waits for anyone else, and nobody can get more than one round ahead of the sheet.
+- So nobody waits for anyone else. New rounds open one at a time, each when you fill the one before. A fast player can run ahead, which shows as missing scores for the others.
 
 The same applies to each stand-in you keep.
 
@@ -99,6 +109,8 @@ A blank in a round that someone else has filled is missing. The player is highli
 - **Strong** when an earlier round is missing.
 
 The highlight uses an icon or text as well as color.
+
+On a finished activity nothing is highlighted, and players without any scores are left out.
 
 ### Late arrivals
 
@@ -120,11 +132,13 @@ Hiding also covers someone who left without suspending.
 
 ### Stand-ins
 
-A member can add a player by name and keep score for them. If that person later gets a device, they join as a new member and start from there. The keeper can suspend the stand-in, whose scores remain. The two are not merged, and a stand-in can't be handed to another keeper.
+A member can add a player by name and keep score for them. The stand-in belongs to the strand, but takes part only in the activities its keeper adds it to. When a new game starts, the app offers the stand-ins you already keep.
+
+If that person later gets a device, they join as a new member and start from there. The keeper can suspend the stand-in, whose scores remain. The two are not merged, and a stand-in can't be handed to another keeper.
 
 ### Verifying
 
-Any member can verify a score except its keeper. One verification is enough to mark it, and the app shows who verified it. Editing a score clears the mark, because the verification was for the earlier number. Whether verification is expected is up to the group.
+Any member can verify a score except its keeper. One verification is enough to mark it, and the app shows who verified it. Any change to the score clears the mark, because the verification was for the earlier number. A verifier can also take a verification back, and the history shows both. Whether verification is expected is up to the group.
 
 ### Proof
 
@@ -134,7 +148,7 @@ The keeper can attach photos to a score, taken in the app at the time. Others se
 
 ### Editing and history
 
-A keeper can change a score until the activity is finished. Every version is kept, with its time, and anyone can view the history. Times come from the writer's own device, so they are helpful but not proof.
+A keeper can change a score until the activity is finished, or clear it if it was entered in the wrong round. A cleared score is a blank again, so it counts as missing if others have scored that round. Every version, including a clearing, is kept, with its time, and anyone can view the history. Times come from the writer's own device, so they are helpful but not proof.
 
 ## Feedback
 
@@ -176,7 +190,7 @@ An anonymous answer is stored without a name, a member key, or anything else in 
 |---|---|
 | Only a manager creates an activity | No score entry after an activity is finished |
 | Only a keeper enters, edits, suspends or adds proof | Manager invitations expire on time |
-| Nobody verifies a score they entered | Nobody gets more than one round ahead of the sheet |
+| Nobody verifies a score they entered | New rounds open one at a time |
 | Edits can't replace or erase earlier versions | Photos are taken live |
 | Only the creator changes an activity or its topics | When totals are revealed |
 | A one-time answer can't be changed | One anonymous answer per person |

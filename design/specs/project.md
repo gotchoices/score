@@ -74,7 +74,7 @@ None. Data lives on closed Sereus strands and is read and written with Quereus S
 ## Shared Resources
 
 - [x] Domain contract — `design/specs/domain/`
-- [x] Mock data — `mock/data/`
+- [x] Mock data — `packages/core/src/mock/`, so that both apps and the tests share it. This replaces Appeus's `mock/data/`.
 - [x] Shared code — `packages/core` holds all control logic, for every app. `packages/resources` holds text, colors and the logo. Apps contain screens and platform wiring only, and do not generate data code of their own.
 
 ## Notes
