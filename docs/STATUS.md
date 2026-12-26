@@ -47,7 +47,7 @@ Done in Node and with throwaway screens, before building much UI.
 - [ ] Verification
 - [ ] Photo proof
 - [ ] Remove, restore and delete activities
-- [ ] Owners: remove members, promote
+- [ ] Managers: remove members, promote
 - [ ] Offline entry with unsent markers
 
 ### 7. Feedback
@@ -73,7 +73,6 @@ Not yet reported or fixed.
 
 None of these blocks setup.
 
-- The app will teach Sereus terms, and Sereus says "manager" where our documents say "owner". (In Sereus an "owner key" is something else.) Should Score say "manager" too?
 - Who runs the default relay, and can it carry classroom traffic?
 
 ## Future ideas

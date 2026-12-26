@@ -15,7 +15,7 @@
 -- The strand and its players
 ---------------------------------------------------------------------------------------------------
 
--- What this strand is called. One row, written by an owner (a Sereus manager).
+-- What this strand is called. One row, written by a manager.
 table StrandInfo (
     Name text check (length(Name) between 1 and 100),
     Revision integer,
@@ -25,7 +25,7 @@ table StrandInfo (
     constraint FirstRevision check on insert (new.Revision = 1),
     constraint NextRevision check on update (new.Revision = old.Revision + 1),
     constraint NoDelete check on delete (false),
-    constraint ByOwner check on insert, update (
+    constraint ByManager check on insert, update (
         exists (select 1 from Strand.Manager G where G.MemberKey = new.SignerKey)
         and verify(digest('Score.StrandInfo', new.Name, new.Revision), new.Signature, new.SignerKey, 'ed25519')
     )
@@ -56,40 +56,40 @@ table Player (
     )
 ) with tags ("optimystic.network_watch" = true);
 
--- An invitation to become an owner. The link carries an ordinary Sereus invitation plus the private
--- half of this key. Sereus cannot seat an owner while admitting a member, so the newcomer files an
--- OwnerClaim and an existing owner's app promotes them (Schema.md, "Owner invitations").
-table OwnerInvite (
+-- An invitation to become a manager. The link carries an ordinary Sereus invitation plus the private
+-- half of this key. Sereus cannot seat a manager while admitting a member, so the newcomer files a
+-- ManagerClaim and an existing manager's app promotes them (Schema.md, "Manager invitations").
+table ManagerInvite (
     Key text primary key,
     ExpiresAt text,                                     -- checked by the app that promotes
     SignerKey text,
     Signature text,
     constraint NoUpdate check on update (false),
-    constraint ByOwner check on insert (
+    constraint ByManager check on insert (
         exists (select 1 from Strand.Manager G where G.MemberKey = new.SignerKey)
-        and verify(digest('Score.OwnerInvite', new.Key, new.ExpiresAt, new.SignerKey),
+        and verify(digest('Score.ManagerInvite', new.Key, new.ExpiresAt, new.SignerKey),
             new.Signature, new.SignerKey, 'ed25519')
     ),
-    -- Withdrawing an unused one: any owner, signing in the statement's context.
-    constraint WithdrawnByOwner check on delete (
-        exists (select 1 from Strand.Manager G where G.MemberKey = context.OwnerKey)
-        and verify(digest('Score.OwnerInvite.withdraw', old.Key), context.OwnerSignature, context.OwnerKey, 'ed25519')
-        and not exists (select 1 from OwnerClaim C where C.InviteKey = old.Key)
+    -- Withdrawing an unused one: any manager, signing in the statement's context.
+    constraint WithdrawnByManager check on delete (
+        exists (select 1 from Strand.Manager G where G.MemberKey = context.ManagerKey)
+        and verify(digest('Score.ManagerInvite.withdraw', old.Key), context.ManagerSignature, context.ManagerKey, 'ed25519')
+        and not exists (select 1 from ManagerClaim C where C.InviteKey = old.Key)
     )
-) with context (OwnerKey text null, OwnerSignature text null)
+) with context (ManagerKey text null, ManagerSignature text null)
   with tags ("optimystic.network_watch" = true);
 
--- A member using an owner invitation. The primary key makes each invitation good for one person.
+-- A member using a manager invitation. The primary key makes each invitation good for one person.
 -- Signed with the invitation's key over the member's key, so holding the link is what it proves.
-table OwnerClaim (
+table ManagerClaim (
     InviteKey text primary key,
     MemberKey text,
     InviteSignature text,
-    foreign key (InviteKey) references OwnerInvite(Key),
+    foreign key (InviteKey) references ManagerInvite(Key),
     constraint InsertOnly check on update, delete (false),
     constraint ByInvitee check on insert (
         exists (select 1 from Strand.Member M where M.Key = new.MemberKey)
-        and verify(digest('Score.OwnerClaim', new.InviteKey, new.MemberKey),
+        and verify(digest('Score.ManagerClaim', new.InviteKey, new.MemberKey),
             new.InviteSignature, new.InviteKey, 'ed25519')
     )
 ) with tags ("optimystic.network_watch" = true);
@@ -115,7 +115,7 @@ table Activity (
         new.Id = old.Id and new.Type = old.Type
         and new.CreatorKey = old.CreatorKey and new.CreatedAt = old.CreatedAt
     ),
-    constraint CreatorIsOwner check on insert (
+    constraint CreatorIsManager check on insert (
         exists (select 1 from Strand.Manager G where G.MemberKey = new.CreatorKey)
     ),
     constraint ByCreator check on insert, update (

@@ -4,7 +4,7 @@ Testing and improving Sereus is one of Score's goals. This document lists what S
 
 ## What Score relies on
 
-- **Closed strands,** which record members and owners.
+- **Closed strands,** which record members and managers.
 - **One invitation used by many people,** with an expiry.
 - **Constraints that check signatures** and can read the `Strand` tables.
 - **Offline entry,** with reporting of which writes another device holds.
@@ -16,8 +16,8 @@ Testing and improving Sereus is one of Score's goals. This document lists what S
 |---|---|
 | Phones and browser tabs can't accept connections | A relay is needed, even for a table of friends |
 | The inviter must be reachable while others join | The creator keeps the app open, or has an always-on machine |
-| Joining can't also make someone a manager | Owner invitations finish in a second step |
-| Only the founding party can make a shareable invitation | Other owners can't show the QR code |
+| Joining can't also make someone a manager | Manager invitations finish in a second step |
+| Only the founding party can make a shareable invitation | Other managers can't show the QR code |
 | An invitation can't be cancelled early | Use short expiry times |
 | Invitations are sized for links, not QR codes | The code may be hard to scan |
 | All members must be on the same schema version | Change the schema rarely |
@@ -50,9 +50,9 @@ Candidates to raise with the Sereus project. None has been filed.
 
 1. **"Only the owner may write this" as a built-in.** Each app now signs rows itself, repeats the field list in the schema, and handles revisions. A verified "current writer" available to constraints, or a helper that does the signing, would make this simpler and safer.
 2. **Keeping an identity when a key is replaced.** Apps need a way to recognize that a new member key continues an old one.
-3. **Shareable invitations from any owner,** not just the founder.
+3. **Shareable invitations from any manager,** not just the founder.
 4. **Cancelling a shareable invitation** before it expires.
 5. **A compact invitation for QR codes.**
 6. **NativeScript support** for direct connections, secure key storage and iOS.
 7. **Safari and Firefox testing.**
-8. **Invitations that make the newcomer a manager.** Score needs a claim table and a second step, which waits until an owner's app is open.
+8. **Invitations that make the newcomer a manager.** Score needs a claim table and a second step, which waits until a manager's app is open.

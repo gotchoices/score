@@ -43,7 +43,7 @@ Notes on these:
 The invitation follows the `#`, so browsers never send it to the server and it stays out of the access log. The page keeps it that way:
 
 - It never puts the invitation in a request, a query string, or the visible page.
-- It treats the invitation as opaque. Owner invitations have an extra key and work the same way.
+- It treats the invitation as opaque. Manager invitations have an extra key and work the same way.
 - **Open the app** passes it to the app as `<scheme>://invite/<invitation>`, percent-encoded once. On Android this is a Chrome `intent://` URL, because browsers there drop custom-scheme links.
 - **Get the app** opens in a new tab, so the invitation is still in the first one. The fragment is added only if the address is on this site, since a store's page could read it. Don't use Google Play's `referrer` parameter for it, because that is sent to Google.
 - **Join in the browser** adds the same fragment to the web app's address.

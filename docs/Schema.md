@@ -6,11 +6,11 @@ This explains the draft in [schema.qsql](../design/specs/domain/schema.qsql).
 
 | Table | One row for | Written by | Changes |
 |---|---|---|---|
-| `StrandInfo` | The strand's name | An owner | Updated |
+| `StrandInfo` | The strand's name | A manager | Updated |
 | `Player` | Each member or stand-in | The keeper | Updated |
-| `OwnerInvite` | Each owner invitation | An owner | Insert, or withdraw if unused |
-| `OwnerClaim` | The member who used one | That member | Insert-only |
-| `Activity` | Each game or feedback session | Its creator, an owner | Updated |
+| `ManagerInvite` | Each manager invitation | A manager | Insert, or withdraw if unused |
+| `ManagerClaim` | The member who used one | That member | Insert-only |
+| `Activity` | Each game or feedback session | Its creator, a manager | Updated |
 | `ActivityRemoval` | A member's removal of an activity | That member | Updated |
 | `ActivityEvent` | Each finish or reopen | Any member | Insert-only |
 | `PlayerSuspension` | A player sitting out an activity | The keeper | Updated |
@@ -20,7 +20,7 @@ This explains the draft in [schema.qsql](../design/specs/domain/schema.qsql).
 | `Topic` | Each feedback question | The activity's creator | Updated |
 | `Answer` | A person's answer to a topic | Whoever holds its key | Updated |
 
-The strand's members and owners are not repeated here. They are in Sereus's own `Strand.Member` and `Strand.Manager` tables, which our constraints read. Hiding a player is private and never enters the strand.
+The strand's members and managers are not repeated here. They are in Sereus's own `Strand.Member` and `Strand.Manager` tables, which our constraints read. Hiding a player is private and never enters the strand.
 
 ## How ownership is enforced
 
@@ -46,15 +46,15 @@ Taleus protects its chits the same way. Three details matter:
 - **Revisions are signed and must rise by one,** so an old signed row can't be put back.
 - **A member's own player uses the member's key as its id.** Each member can therefore have only one, and nobody can take another's.
 
-## Owner invitations
+## Manager invitations
 
-Sereus admits a newcomer as a member only. Making them an owner is a separate step, signed by an existing owner. Score joins the two:
+Sereus admits a newcomer as a member only. Making them a manager is a separate step, signed by an existing manager. Score joins the two:
 
-1. The creator's app makes a one-time key pair and records the public half in `OwnerInvite`. The private half goes in the link, beside the Sereus invitation.
-2. After joining, the newcomer's app adds an `OwnerClaim`: "this member used this invitation", signed with the key from the link.
-3. The next owner's app to see the claim checks the expiry and promotes the member through Sereus.
+1. The creator's app makes a one-time key pair and records the public half in `ManagerInvite`. The private half goes in the link, beside the Sereus invitation.
+2. After joining, the newcomer's app adds a `ManagerClaim`: "this member used this invitation", signed with the key from the link.
+3. The next manager's app to see the claim checks the expiry and promotes the member through Sereus.
 
-The claim's primary key is the invitation, so the first person to use it wins. The claim by itself gives no rights: `Strand.Manager` remains the only record of who is an owner.
+The claim's primary key is the invitation, so the first person to use it wins. The claim by itself gives no rights: `Strand.Manager` remains the only record of who is a manager.
 
 ## Scores and history
 
@@ -118,7 +118,7 @@ The draft was loaded into a local Quereus database with stand-in `Strand` tables
 
 - scoring, editing and verifying as the wrong person, and as a non-member
 - adding players under another member's key
-- creating activities without being an owner, and using an owner invitation twice or without its key
+- creating activities without being a manager, and using a manager invitation twice or without its key
 - reusing revisions and overwriting scores
 - both kinds of answer, and changing a one-time answer
 - deleting an activity before and after everyone had removed it

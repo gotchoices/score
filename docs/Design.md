@@ -16,7 +16,7 @@ This document describes what Score does and why. How it is built is in [Architec
 |---|---|
 | **Strand** | A group and its shared data, such as "Friends Rummy Group" |
 | **Member** | A person who has joined the strand with their own device |
-| **Owner** | A member who can create activities, and admit and remove others. The creator is the first owner. Sereus calls this a manager. |
+| **Manager** | A member who can create activities, and admit and remove others. The creator is the first manager. |
 | **Player** | Anyone who can have a score: a member, or a stand-in |
 | **Stand-in** | A player without a device, added and scored by a member |
 | **Keeper** | The member who enters a player's scores. You are your own keeper. |
@@ -28,7 +28,7 @@ This document describes what Score does and why. How it is built is in [Architec
 
 ### Creating and joining
 
-- Anyone can create a strand and name it. The creator becomes its owner.
+- Anyone can create a strand and name it. The creator becomes its manager.
 - Strands are **closed**: Sereus records who the members are. Ownership of scores depends on that record, so open strands are not offered.
 - The creator shares an invitation as a QR code or a link. There are two kinds ([below](#two-kinds-of-invitation)). Either expires after a few hours by default, and the creator can make a new one at any time.
 - The link leads to a page at `sereus.org/score` that offers to open or download the app, or to join in the browser. The web app works on phones, tablets and computers.
@@ -38,20 +38,20 @@ A person who joins on a second, unrelated device or after clearing their browser
 
 ### Two kinds of invitation
 
-| | Member invitation | Owner invitation |
+| | Member invitation | Manager invitation |
 |---|---|---|
 | For | Any number of people | One person |
 | They can | Score, verify and answer | Also create activities and manage members |
 | Default choice | Yes | No |
 
-This gives the creator control over who sets things up. A teacher hands out member invitations; a group of friends might make everyone an owner.
+This gives the creator control over who sets things up. A teacher hands out member invitations; a group of friends might make everyone a manager.
 
-An owner invitation works for one person because an owner can remove anyone, so a stray copy would be risky. The newcomer joins as a member at once and becomes an owner a moment later, when an owner's app is open to confirm it automatically. Until then the app shows "Waiting to become an owner".
+A manager invitation works for one person because a manager can remove anyone, so a stray copy would be risky. The newcomer joins as a member at once and becomes a manager a moment later, when a manager's app is open to confirm it automatically. Until then the app shows "Waiting to become a manager".
 
-### Owners
+### Managers
 
-- An owner can create activities, remove a member, and make an existing member an owner.
-- Owners are equal: any owner can remove any other, including the creator. The app says so before promoting someone or sharing an owner invitation.
+- A manager can create activities, remove a member, and make an existing member a manager.
+- Managers are equal: any manager can remove any other, including the creator. The app says so before promoting someone or sharing a manager invitation.
 - For now, only the creator's devices can produce a shareable invitation, a Sereus limit that the app states plainly.
 
 ### Staying connected
@@ -63,7 +63,7 @@ An owner invitation works for one person because an owner can remove anyone, so 
 
 ## Activities
 
-Any owner can create an activity by choosing a type and a name. Everyone on the strand sees it and is assumed to be taking part. If only some of the group is present, the natural choice is a new strand for those people.
+Any manager can create an activity by choosing a type and a name. Everyone on the strand sees it and is assumed to be taking part. If only some of the group is present, the natural choice is a new strand for those people.
 
 - **Finishing:** any member can mark an activity finished or reopen it. Both are recorded with a name. The app stops offering score entry on a finished activity.
 - **Removing:** removing an activity hides it from your own list, and you can bring it back. When every current member has removed it, its data and photos are deleted for good. The last person is warned before that happens. People who have left the strand don't count.
@@ -174,8 +174,8 @@ An anonymous answer is stored without a name, a member key, or anything else in 
 
 | Enforced by the database | Enforced by the app only |
 |---|---|
-| Only an owner creates an activity | No score entry after an activity is finished |
-| Only a keeper enters, edits, suspends or adds proof | Owner invitations expire on time |
+| Only a manager creates an activity | No score entry after an activity is finished |
+| Only a keeper enters, edits, suspends or adds proof | Manager invitations expire on time |
 | Nobody verifies a score they entered | Nobody gets more than one round ahead of the sheet |
 | Edits can't replace or erase earlier versions | Photos are taken live |
 | Only the creator changes an activity or its topics | When totals are revealed |
