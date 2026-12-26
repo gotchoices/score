@@ -24,17 +24,14 @@ There are no relay pages. The landing page links to [Chat's](https://sereus.org/
 
 | What | Where | Until then |
 |------|-------|-----------|
-| Custom URL scheme | `APP_SCHEME` in `invite/index.html` | "Open the app" says "Coming soon" |
 | Web app, to go at `/score/app/` | `WEB_APP_URL` in `invite/index.html`, and the link in `index.html` | Both links say "Coming soon" |
-| **Android release signing fingerprint** | `sha256_cert_fingerprints` in `.well-known/assetlinks.json` | Only builds signed with the debug key can verify |
 | Score's App ID registered with Apple | Apple Developer account | Not confirmed. The entry uses the Sereus Team ID that Chat and Taleus use |
-| App-side link handling | `../apps/mobile` | Links always open the page |
+| iOS Universal Links in the app | `../apps/mobile/ios` | On an iPhone, links open the page, and its "Open the app" button opens the app |
 
 Notes on these:
 
-- **Debug fingerprint.** The one fingerprint listed is that of the standard React Native `debug.keystore`, which Score, Chat and Health all have in their repos. That key is public. Remove it when the release fingerprint goes in, unless debug builds still need to open links.
-- **Release fingerprint.** Get it with `keytool -list -v -keystore <release.keystore> -alias <alias> | grep 'SHA256:'`, or from Play Console if Google signs the app.
-- **App-side link handling.** Android needs an `autoVerify` intent filter for `https://sereus.org`, and iOS needs the Associated Domains capability with `applinks:sereus.org`. Handle both `/score/invite` and `/score/invite/`. Chat's Android filter covers only the form with the slash.
+- **Android fingerprint.** `assetlinks.json` lists the release key only. The standard React Native debug key is public, so it is not listed, and links open the page rather than a debug build. To check a build's fingerprint, run `apksigner verify --print-certs <apk>`.
+- **App-side link handling.** Android handles `https://sereus.org/score/invite`, with and without the final slash, and `sereus-score://invite/`. iOS handles only `sereus-score://` until the Associated Domains capability (`applinks:sereus.org`) is added, which needs the App ID registered.
 - **Web app address.** `publish.sh` leaves `/score/app/` alone, so the web app can be published there separately.
 
 ## The invitation page
@@ -43,7 +40,7 @@ The invitation follows the `#`, so browsers never send it to the server and it s
 
 - It never puts the invitation in a request, a query string, or the visible page.
 - It treats the invitation as opaque. Manager invitations have an extra key and work the same way.
-- **Open the app** passes it to the app as `<scheme>://invite/<invitation>`, percent-encoded once. On Android this is a Chrome `intent://` URL, because browsers there drop custom-scheme links.
+- **Open the app** passes it to the app as `sereus-score://invite/<invitation>`, percent-encoded once. On Android this is a Chrome `intent://` URL, because browsers there drop custom-scheme links.
 - **Get the app** opens the landing page's download section in a new tab, so the invitation is still in the first one. The invitation is not passed on. Don't use Google Play's `referrer` parameter for it, because that is sent to Google.
 - **Join in the browser** adds the same fragment to the web app's address.
 

@@ -1,27 +1,30 @@
-# Navigation Spec
+# Navigation (mobile)
 
-Purpose: define navigation structure, deep links, and route options for this **target**.
+One native stack, with no tabs. A person is usually in one game, so the way back is always: game, strand, list of strands.
 
-## Sitemap
+```
+Welcome            first start only
+Strands            root: the strands on this device
+├─ NewStrand       → Strand, with Invite on top
+├─ Join            → Strand
+│  └─ Scan
+├─ Settings
+└─ Strand          one strand's games
+   ├─ Invite
+   ├─ Members
+   ├─ NewGame      → Sheet
+   └─ Sheet        one game
+      └─ Players
+```
 
-- HOME Tab
-  - ItemList (root)
-  - ItemDetail (push from ItemList)
-- SETTINGS Tab
-  - UserProfile (push)
+Entering a score, a score's details and the game's options are panels over `Sheet`, not routes.
 
-## Deep Links
+## Links
 
-- Scheme: `myapp://`
-- Pattern: `myapp://screen/<Route>?variant=<name>&...`
+| Link | Opens |
+|---|---|
+| `https://sereus.org/score/invite#<invitation>~<strand name>` | `Join`, which starts joining at once |
+| `sereus-score://invite/<the same text, percent-encoded once>` | The same. The website's button uses this one |
+| `sereus-score://sample/<name>` | Development builds only: the whole app on a sample game, without Sereus. `none` is a first start; other names are in `packages/core/src/local/samples.ts` |
 
-## Route Options
-
-- ItemDetail: title "Item"
-- ItemList: title "Items"
-- UserProfile: title "Profile"
-
-## Notes
-
-- Keep this spec human-readable and user-observable.
-- This spec overrides any AI-generated navigation consolidation.
+An invitation skips `Welcome`: the name is asked for on `Join`. Leaving `Join` goes back to `Strands`.
