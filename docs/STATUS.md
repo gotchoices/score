@@ -1,6 +1,6 @@
 # Status
 
-**Stage 3 is under way. The core has the score sheet, standings and sample games. The two apps are still bare scaffolds. The backend for regular scoring works on a live strand. Next: a trial on phones.**
+**Stage 3 is under way. The core has the score sheet, standings and sample games. The two apps have no screens yet; mobile now includes Sereus and the core. The backend for regular scoring works on a live strand. It also works on two Android phones. Next: navigation, and the score sheet screen.**
 
 ## Stages
 
@@ -28,15 +28,18 @@ Each stage ends with something that works. Releases can be cut after any stage f
 - [x] Signing with a member's Sereus key
 - [x] Backend for regular scoring: queries and signed writes, tested on a local database
 - [ ] Backend for photos, manager invitations and feedback
-- [ ] Link the core into both apps
+- [x] Link the core into the mobile app
+- [ ] Link the core into the web app
 
 ### 4. Early Sereus trials
 Done in Node and with throwaway screens, before building much UI.
 - [x] Several parties join one strand and keep score ([results](Sereus.md#what-the-first-trials-showed))
 - [ ] Join time, and several people joining at once: too slow, cause not known
+- [x] Two Android phones join a strand and keep score with a computer
 - [ ] QR code density
 - [ ] Safari on iPhone
 - [ ] Phones only, with a relay
+- [ ] iPhone, or its simulator
 
 ### 5. Regular scoring
 - [ ] Create, join and name a strand
@@ -61,6 +64,7 @@ Done in Node and with throwaway screens, before building much UI.
 - [ ] Live totals for the presenter, and topics in the presentation view
 
 ### 8. Release preparation
+- [ ] Android release: lanes and `publish` script written ([how](../apps/mobile/README.md#release)); not yet run with the real key
 - [ ] Terms of use, with legal advice
 - [ ] Accessibility review
 - [ ] Store listings

@@ -14,6 +14,14 @@
     "typecheck": "yarn core:build && tsc --noEmit",
     "icons:android": "bash ./scripts/logo-gen-android.sh",
     "icons:ios": "bash ./scripts/logo-gen-ios.sh",
+    "build:android:apk": "yarn core:build && cd android && bundle exec fastlane build_apk",
+    "build:android:apk:debug-key": "yarn core:build && cd android && bundle exec fastlane build_apk_debug_key",
+    "build:android:aab": "yarn core:build && cd android && bundle exec fastlane build_app_bundle",
+    "build:ios:sim": "yarn core:build && cd ios && bundle exec fastlane build_simulator",
+    "build:ios:ipa": "yarn core:build && cd ios && bundle exec fastlane build_ipa",
+    "build:ios:beta": "yarn core:build && cd ios && bundle exec fastlane beta",
+    "publish:apk": "./publish",
+    "ship:apk": "yarn build:android:apk && yarn publish:apk",
     "core:build": "yarn --cwd ../.. build"
   },
   "dependencies": {

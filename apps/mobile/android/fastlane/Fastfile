@@ -1,0 +1,71 @@
+# Lanes (run from apps/mobile/android, or use the yarn scripts in apps/mobile):
+#
+#   build_apk            Release .apk signed with the real key. apps/mobile/publish
+#                        uploads it to sereus.org/score.
+#   build_app_bundle     Release .aab signed with the real key, for the Play Store.
+#   build_apk_debug_key  Release .apk signed with the debug key, to test the build
+#                        without the real one. publish refuses it.
+#
+# Environment variables for the first two (android/app/build.gradle reads them):
+#   STORE_FILE_SCORE      full path of the release keystore
+#   STORE_PASSWORD_SCORE  its password
+#   KEY_ALIAS_SCORE       optional; org.sereus.score if not set
+#   KEY_PASSWORD_SCORE    optional; the keystore password if not set
+
+default_platform(:android)
+
+# Lanes run in the fastlane folder, so these are relative to it.
+APK_PATH = File.expand_path("../app/build/outputs/apk/release/app-release.apk")
+AAB_PATH = File.expand_path("../app/build/outputs/bundle/release/app-release.aab")
+CHECK_SIGNER = File.expand_path("../../scripts/check-release-signer.sh")
+
+platform :android do
+  desc "Build the release APK, signed with the real key"
+  lane :build_apk do
+    require_signing_env!
+    build_release("assembleRelease", APK_PATH, real_key: true)
+    UI.success("APK, signed with the release key: #{APK_PATH}")
+    UI.message("To publish it, from apps/mobile: yarn publish:apk")
+  end
+
+  desc "Build the release APK, signed with the debug key (for testing; cannot be published)"
+  lane :build_apk_debug_key do
+    build_release("assembleRelease", APK_PATH, real_key: false)
+    UI.important("APK, signed with the DEBUG key: #{APK_PATH}")
+    UI.important("It is for testing only. The publish script will refuse it.")
+  end
+
+  desc "Build the app bundle for the Play Store, signed with the real key"
+  lane :build_app_bundle do
+    require_signing_env!
+    build_release("bundleRelease", AAB_PATH, real_key: true)
+    UI.success("App bundle, signed with the release key: #{AAB_PATH}")
+    UI.message("Upload it in the Play Console: https://play.google.com/console/")
+  end
+
+  def build_release(task, output, real_key:)
+    # React Native bundles this file instead of index.js. The phone trial uses it.
+    unless ENV["ENTRY_FILE"].to_s.empty?
+      UI.user_error!("ENTRY_FILE is set, so this would not build the real app. Unset it first.")
+    end
+
+    gradle(task: task, properties: { "useReleaseKey" => real_key })
+
+    UI.user_error!("The build finished, but there is no file at #{output}") unless File.exist?(output)
+    if real_key && !system("sh", CHECK_SIGNER, output)
+      UI.user_error!("The build is not signed with a release key. See the message above.")
+    end
+  end
+
+  def require_signing_env!
+    %w[STORE_FILE_SCORE STORE_PASSWORD_SCORE].each do |name|
+      if ENV[name].to_s.empty?
+        UI.user_error!("The environment variable #{name} is not set. See \"Release\" in apps/mobile/README.md.")
+      end
+    end
+    path = ENV["STORE_FILE_SCORE"]
+    unless path.start_with?("/") && File.file?(path)
+      UI.user_error!("STORE_FILE_SCORE must be the full path of the keystore. No such file: #{path}")
+    end
+  end
+end

@@ -72,6 +72,24 @@ def enableProguardInReleaseBuilds = false
  */
 def jscFlavor = 'io.github.react-native-community:jsc-android:2026004.+'
 
+/**
+ * Release builds are signed with the debug key unless -PuseReleaseKey=true is given, which the
+ * fastlane build_apk and build_app_bundle lanes do. A plain `./gradlew assembleRelease` therefore
+ * never makes a publishable APK, even in a shell that has the variables below. They are:
+ *   STORE_FILE_SCORE     full path of the keystore
+ *   STORE_PASSWORD_SCORE its password
+ *   KEY_ALIAS_SCORE      optional; org.sereus.score if not set
+ *   KEY_PASSWORD_SCORE   optional; the keystore password if not set
+ */
+def useReleaseKey = project.findProperty("useReleaseKey") == "true"
+if (useReleaseKey) {
+    ["STORE_FILE_SCORE", "STORE_PASSWORD_SCORE"].each { name ->
+        if (!System.getenv(name)) {
+            throw new GradleException("useReleaseKey is set, but the environment variable ${name} is not.")
+        }
+    }
+}
+
 android {
     ndkVersion rootProject.ext.ndkVersion
     buildToolsVersion rootProject.ext.buildToolsVersion
@@ -92,15 +110,21 @@ android {
             keyAlias 'androiddebugkey'
             keyPassword 'android'
         }
+        if (useReleaseKey) {
+            release {
+                storeFile file(System.getenv("STORE_FILE_SCORE"))
+                storePassword System.getenv("STORE_PASSWORD_SCORE")
+                keyAlias System.getenv("KEY_ALIAS_SCORE") ?: "org.sereus.score"
+                keyPassword System.getenv("KEY_PASSWORD_SCORE") ?: System.getenv("STORE_PASSWORD_SCORE")
+            }
+        }
     }
     buildTypes {
         debug {
             signingConfig signingConfigs.debug
         }
         release {
-            // Caution! In production, you need to generate your own keystore file.
-            // see https://reactnative.dev/docs/signed-apk-android.
-            signingConfig signingConfigs.debug
+            signingConfig useReleaseKey ? signingConfigs.release : signingConfigs.debug
             minifyEnabled enableProguardInReleaseBuilds
             proguardFiles getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro"
         }
