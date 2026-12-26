@@ -1,0 +1,84 @@
+import { generatePrivateKey, getPublicKey } from '@optimystic/quereus-plugin-crypto';
+import type { Database, SqlValue } from '@quereus/quereus';
+import { ScoreStrand } from '../backend/score-strand.js';
+import type { RegularActivity } from '../model/types.js';
+import { signRow, type Signer } from '../protocol/sign.js';
+import { type ColumnValue, type SignedTable } from '../protocol/signed-fields.js';
+import { createLocalDatabase } from './database.js';
+
+export * as samples from './samples.js';
+export { createLocalDatabase } from './database.js';
+
+export function makeSigner(): Signer {
+  const privateKeyB64 = generatePrivateKey('ed25519', 'base64url') as string;
+  return { privateKeyB64, publicKeyB64: getPublicKey(privateKeyB64, 'ed25519', 'base64url', 'base64url') as string };
+}
+
+export interface LocalStrand {
+  db: Database;
+  activityId: string;
+  /** The strand as one of the sample's members sees it, by the readable key used in samples.ts. */
+  as(member: string): ScoreStrand;
+}
+
+/** Writes a sample game to a local database, each row signed by whoever would have written it. */
+export async function openSample(sample: RegularActivity, name = 'Friday rummy'): Promise<LocalStrand> {
+  const keepers = [...new Set(sample.players.map(p => p.keeperKey))];
+  const signers = new Map(keepers.map(k => [k, makeSigner()]));
+  const signer = (key: string): Signer => {
+    const found = signers.get(key);
+    if (!found) throw new Error(`The sample has no member "${key}"`);
+    return found;
+  };
+  const publicKey = (key: string): string => signers.get(key)?.publicKeyB64 ?? key;
+  const keeperOf = (playerId: string): Signer => signer(sample.players.find(p => p.id === playerId)?.keeperKey ?? playerId);
+
+  const founder = signer(keepers[0]!);
+  const db = await createLocalDatabase(keepers.map(publicKey), [founder.publicKeyB64]);
+  const write = async (table: SignedTable, by: Signer, row: Record<string, ColumnValue>, unsigned = {}): Promise<void> => {
+    const full = { ...row, ...unsigned, Signature: signRow(by, table, row) };
+    await db.exec(
+      `insert into App.${table} (${Object.keys(full).join(', ')}) values (${Object.keys(full).map(() => '?').join(', ')})`,
+      Object.values(full) as SqlValue[]);
+  };
+
+  const activityId = 'sample';
+  const started = '2026-12-25T19:00:00.000Z';
+  await write('StrandInfo', founder, { Name: 'Friends Rummy Group', Revision: 1 }, { SignerKey: founder.publicKeyB64 });
+  for (const p of sample.players) {
+    await write('Player', signer(p.keeperKey), {
+      Id: publicKey(p.id), KeeperKey: publicKey(p.keeperKey), Name: p.name, Avatar: null, Revision: 1,
+    });
+  }
+  await write('Activity', founder, {
+    Id: activityId, Type: 'regular', Name: name, Settings: JSON.stringify(sample.settings),
+    CreatorKey: founder.publicKeyB64, CreatedAt: started, Revision: 1,
+  });
+  for (const p of sample.participation) {
+    await write('Participation', keeperOf(p.playerId), {
+      ActivityId: activityId, PlayerId: publicKey(p.playerId), Suspended: p.suspended ? 1 : 0, Revision: 1,
+    });
+  }
+  for (const e of [...sample.entries].sort((a, b) => a.revision - b.revision)) {
+    await write('ScoreEntry', keeperOf(e.playerId), {
+      ActivityId: activityId, PlayerId: publicKey(e.playerId), Round: e.round, Revision: e.revision, Points: e.points, At: e.at,
+    });
+  }
+  for (const v of [...sample.verifications].sort((a, b) => a.step - b.step)) {
+    await write('Verification', signer(v.verifierKey), {
+      ActivityId: activityId, PlayerId: publicKey(v.playerId), Round: v.round, Revision: v.revision,
+      VerifierKey: publicKey(v.verifierKey), Step: v.step, Confirmed: v.confirmed ? 1 : 0, At: v.at,
+    });
+  }
+  for (const e of sample.events) {
+    await write('ActivityEvent', signer(e.memberKey), {
+      Id: e.id, ActivityId: activityId, Seq: e.seq, Kind: e.kind, MemberKey: publicKey(e.memberKey), At: e.at,
+    });
+  }
+
+  // Members removed from the strand in the sample are taken off the list once their rows are in.
+  for (const key of keepers.filter(k => !sample.memberKeys.includes(k))) {
+    await db.exec('delete from Strand.Member where Key = ?', [publicKey(key)]);
+  }
+  return { db, activityId, as: member => new ScoreStrand(db, signer(member)) };
+}

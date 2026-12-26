@@ -1,8 +1,8 @@
 import type { ActivityEvent, Player, RegularActivity, ScoreEntry } from '../model/types.js';
 
 /**
- * Sample games, following the stories in design/stories/mobile. The mock model and the tests both use
- * them. Keys are readable names here; on a strand they are public keys.
+ * Sample games, following the stories in design/stories/mobile. Keys are readable names here.
+ * `openSample` (index.ts) gives each person a real key and writes the game to a local database.
  */
 
 const member = (key: string, name: string): Player => ({ id: key, keeperKey: key, name });

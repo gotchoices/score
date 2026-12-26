@@ -129,9 +129,10 @@ An answer's `Value` is a whole number: 0 or 1 for yes/no and raised hand, and a 
 - both kinds of answer, and changing a one-time answer
 - deleting an activity before and after everyone had removed it
 
+A trial on a live strand, with three people, also passed ([Sereus.md](Sereus.md#what-the-first-trials-showed)).
+
 Not checked yet:
 
-- behavior on a live strand with several devices, including the `committed` view used for deletion
 - the real photo column type (`blobref`), for which the test used Quereus's `contentref`
 - speed, especially many answers arriving at once
 

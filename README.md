@@ -51,6 +51,7 @@ The shared core holds everything that isn't a screen. From the project folder:
 
 ```bash
 yarn install && yarn test
+yarn test:live        # several people on real strands; about a minute
 ```
 
 Each app has its own dependencies:

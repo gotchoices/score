@@ -23,7 +23,7 @@ Testing and improving Sereus is one of Score's goals. This document lists what S
 | All members must be on the same schema version | Change the schema rarely |
 | Sleeping devices still count as part of the strand | A game may slow down when several phones lock |
 | By default each block of data is held by four devices | In a large strand, no phone holds everything, so sleeping phones matter more |
-| Change notifications are off by default | Each app must turn them on |
+| Change notifications are optional | In our trials they made joining and writing slower, as Chat also found, so they are off |
 | Firefox and Safari are untested | iPhone browser use is a risk |
 | Android 17 asks the user before an app may reach devices on the local network (iOS already does) | Same-Wi-Fi connections need a permission, with an explanation, and must fall back to the relay if refused |
 
@@ -42,6 +42,33 @@ The effect of sleeping devices is our reading of the documentation and needs mea
 | Safari on iPhone | Can someone join and play? |
 | QR code | Does it scan easily from another phone's screen? |
 
+## What the first trials showed
+
+Run on 2026-12-26 with `yarn test:live`: several people as separate nodes in one Node.js process on a Mac, meeting only through a local relay. There is no network delay, so phones will be slower.
+
+**Works.** The schema runs unchanged on a live strand, `committed` reads included. Three people joined with one invitation, played, verified, corrected, promoted a manager and left, and the game was then deleted. This passed every time in four runs. A game also carried on after its creator left and switched off. An invitation is about 370 characters.
+
+**One at a time, it is fast.** Joining took 1 to 3 seconds for the first few people. A score took about 0.3 seconds, and appeared elsewhere almost at once.
+
+**At the same moment, it is not.**
+
+| What | Result |
+|---|---|
+| 4 people: 3 join together | The last one took about 45 seconds, in three runs |
+| 8 people: 7 join together | Two gave up with `FormationUnreachableError` after 25-second dial timeouts, in two runs. The others took up to 78 seconds. |
+| 8 people: 7 join 4 seconds apart | The first four took 1 to 2 seconds, then 6, 13 and 25 |
+| 4 people save a score together | 3 to 10 seconds each |
+| The same in Sereus's offline mode | Saved in about 0.6 seconds. Three rounds, entered back to back, took 17 seconds to reach everyone. |
+
+The processor was mostly idle during slow joins, and the delays come in steps of 20 to 25 seconds, so they look like timeouts. We have not found the cause.
+
+**What this means for Score**
+
+- **Scores use offline mode,** so that entering one never waits for the others.
+- **Joining together must be fixed or managed** before a table of eight, let alone a class, scans one code. The app can retry by itself, but that only hides the delay.
+
+## Order
+
 The first two tests and the QR code should happen before much UI is built. The large test should happen before Feedback is built.
 
 ## Requests
@@ -55,4 +82,5 @@ Candidates to raise with the Sereus project. None has been filed.
 5. **A compact invitation for QR codes.**
 6. **NativeScript support** for direct connections, secure key storage and iOS.
 7. **Safari and Firefox testing.**
-8. **Invitations that make the newcomer a manager.** Score needs a claim table and a second step, which waits until a manager's app is open.
+8. **Several people joining at the same moment.** See the trial results above. This matters most to Score.
+9. **Invitations that make the newcomer a manager.** Score needs a claim table and a second step, which waits until a manager's app is open.

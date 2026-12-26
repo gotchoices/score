@@ -1,6 +1,6 @@
 # Status
 
-**Stage 3 is under way. The core has the score sheet, standings, schema tests and sample games. The two apps are still bare scaffolds. Next: the backend, and a first trial on a live strand.**
+**Stage 3 is under way. The core has the score sheet, standings and sample games. The two apps are still bare scaffolds. The backend for regular scoring works on a live strand. Next: a trial on phones.**
 
 ## Stages
 
@@ -25,14 +25,15 @@ Each stage ends with something that works. Releases can be cut after any stage f
 - [x] Sheet and standings calculations, with tests
 - [x] Schema tests
 - [x] The list of columns each signature covers, and sample games
-- [ ] Signing with a member's Sereus key
-- [ ] Backend: queries and signed writes, tested on a local database
+- [x] Signing with a member's Sereus key
+- [x] Backend for regular scoring: queries and signed writes, tested on a local database
+- [ ] Backend for photos, manager invitations and feedback
 - [ ] Link the core into both apps
 
 ### 4. Early Sereus trials
 Done in Node and with throwaway screens, before building much UI.
-- [ ] Several parties join one strand and keep score
-- [ ] Join time, and several people joining at once
+- [x] Several parties join one strand and keep score ([results](Sereus.md#what-the-first-trials-showed))
+- [ ] Join time, and several people joining at once: too slow, cause not known
 - [ ] QR code density
 - [ ] Safari on iPhone
 - [ ] Phones only, with a relay

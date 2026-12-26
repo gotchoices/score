@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   ann, bob, carla, corrected, dan, finished, fridayRummy, grandpaJoe, largeGame, lateArrival, newGame, scores,
   withStandIn,
-} from '../mock/index.js';
+} from '../local/samples.js';
 import { latestEvent, scoreHistory } from './history.js';
 import { blanksToFill, buildSheet, type Column, type Sheet } from './sheet.js';
 import type { Player, RegularActivity } from './types.js';

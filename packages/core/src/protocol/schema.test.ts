@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { makePerson, type Person, type Row, SchemaStrand, signValues } from '../testing/schema-strand.js';
+import { makePerson, type Person, type Row, SchemaStrand } from '../testing/schema-strand.js';
+import { signValues } from './sign.js';
 import { signedFields, withdrawInviteFields } from './signed-fields.js';
 
 // Ann founded the strand, Bob and Carla are members, and Eve is an outsider.
