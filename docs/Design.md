@@ -1,0 +1,196 @@
+# Sereus Score: design
+
+This document describes what Score does and why. How it is built is in [Architecture.md](Architecture.md), the data model is in [Schema.md](Schema.md), and what remains to be done is in [STATUS.md](STATUS.md).
+
+## Principles
+
+1. **A scoreboard, not a referee.** The app never learns game rules. It doesn't decide what a late arrival starts with, whether scores must be verified, or when a game is over. The group decides, and the app makes the facts easy to see.
+2. **You own what you enter.** Only you can enter or change your scores. The database enforces this, not just the app.
+3. **Nothing is quietly changed.** Edits are kept and everyone can see them.
+4. **Joining is the first impression.** Scan, give a name, play.
+5. **Exercise Sereus.** Score is also a test of the Sereus stack. Where a feature belongs in Sereus, we ask for it there instead of working around it ([Sereus.md](Sereus.md)).
+
+## Terms
+
+| Term | Meaning |
+|---|---|
+| **Strand** | A group and its shared data, such as "Friends Rummy Group" |
+| **Member** | A person who has joined the strand with their own device |
+| **Owner** | A member who can admit and remove others. The creator is the first owner. Sereus calls this a manager. |
+| **Player** | Anyone who can have a score: a member, or a stand-in |
+| **Stand-in** | A player without a device, added and scored by a member |
+| **Keeper** | The member who enters a player's scores. You are your own keeper. |
+| **Activity** | One game or feedback session in a strand. Each has a type. |
+| **Round** | One numbered row of scores in a regular activity |
+| **Topic** | One question in a feedback activity |
+
+## Strands
+
+### Creating and joining
+
+- Anyone can create a strand and name it. The creator becomes its owner.
+- Strands are **closed**: Sereus records who the members are. Ownership of scores depends on that record, so open strands are not offered.
+- The creator shares one invitation, as a QR code or a link, that any number of people can use. It expires after a few hours by default, and the creator can make a new one at any time.
+- The link leads to a page at `sereus.org/score` that offers to open or download the app, or to join in the browser. The web app works on phones, tablets and computers.
+- While the connection is being made, the newcomer sets a name and, optionally, a picture. A default profile fills these in for later strands and can be changed for any one strand.
+
+A person who joins on a second, unrelated device or after clearing their browser is a new member. The app does not try to merge them with their earlier self.
+
+### Owners
+
+- An owner can remove a member and can make another member an owner.
+- Becoming an owner is always a deliberate act on one person. Invitees are never made owners automatically.
+- Owners are equal: any owner can remove any other, including the creator. The app says so before promoting someone.
+- For now, only the creator's devices can produce a shareable invitation, a Sereus limit that the app states plainly.
+
+### Staying connected
+
+- The app ships with a default relay, which the user can change. A relay passes traffic between devices that can't reach each other directly.
+- Devices on the same Wi-Fi should connect directly where possible.
+- An always-on machine makes a strand more dependable, but a game should work with only phones and a relay while everyone has the app open.
+- Joining needs a connection. After that, scores entered while offline are kept and sent later, and the app shows which ones have not been sent.
+
+## Activities
+
+Any member can create an activity by choosing a type and a name. Everyone on the strand sees it and is assumed to be taking part. If only some of the group is present, the natural choice is a new strand for those people.
+
+- **Finishing:** any member can mark an activity finished or reopen it. Both are recorded with a name. The app stops offering score entry on a finished activity.
+- **Removing:** removing an activity hides it from your own list, and you can bring it back. When every current member has removed it, its data and photos are deleted for good. The last person is warned before that happens. People who have left the strand don't count.
+
+## Regular scoring
+
+### The score sheet
+
+Players are columns and rounds are rows, with totals and rank always visible. With 2 to 10 players it should fit comfortably; larger groups scroll, and your own column stays in view.
+
+- The creator chooses whether high or low wins, or neither. An optional target score shows a notice when someone reaches it and does nothing else.
+- Scores are whole numbers and can be negative.
+- Ties share a rank.
+- The average total is shown, which gives a late arrival a sensible number to consider.
+
+### Rounds
+
+Rounds are not created by anyone. They follow from the scores:
+
+- You see every round that anyone has a score for.
+- You can fill any of your own blanks in those rounds. Once they are full, you get one new blank for the next round.
+- So nobody waits for anyone else, and nobody can get more than one round ahead of the sheet.
+
+The same applies to each stand-in you keep.
+
+**Example.** Ann and Bob have both filled rounds 1 to 3. Ann enters round 4. Ann now has a blank for round 5, and Bob sees Ann's round 4 beside his own blank.
+
+### Missing scores
+
+A blank in a round that someone else has filled is missing. The player is highlighted for everyone, with no sound or pop-up:
+
+- **Mild** when only the latest round is missing, which is normal while people are still entering scores.
+- **Strong** when an earlier round is missing.
+
+The highlight uses an icon or text as well as color.
+
+### Late arrivals
+
+A late arrival sees the earlier rounds as blanks and fills them however the group agrees, for example the average in round 1 and zeros after it. A **Fill my blanks with zero** button saves the typing. There is no special rule or starting score.
+
+### Suspending and hiding
+
+| | Suspend | Hide |
+|---|---|---|
+| Who | You, for yourself or a stand-in you keep | Anyone, for any player |
+| Who sees it | Everyone | Only you |
+| Scope | One activity | One activity |
+| Effect | Highlighting stops. Scores and rank remain. | The player's column is not shown to you. |
+| Undo | Resume at any time. Blanks count as missing again. | Show again at any time. |
+
+Hidden players still count in the ranking, with a note such as "1 hidden", so that everyone sees the same standings.
+
+Hiding also covers someone who left without suspending.
+
+### Stand-ins
+
+A member can add a player by name and keep score for them. If that person later gets a device, they join as a new member and start from there. The keeper can suspend the stand-in, whose scores remain. The two are not merged, and a stand-in can't be handed to another keeper.
+
+### Verifying
+
+Any member can verify a score except its keeper. One verification is enough to mark it, and the app shows who verified it. Editing a score clears the mark, because the verification was for the earlier number. Whether verification is expected is up to the group.
+
+### Proof
+
+The keeper can attach photos to a score, taken in the app at the time. Others see that proof exists and can open it. Photos can be added later but not removed. To replace one, the keeper edits the score, which starts a new version with its own photos.
+
+"Taken in the app" is a rule of our app. It can't be proved to others that a photo is fresh.
+
+### Editing and history
+
+A keeper can change a score until the activity is finished. Every version is kept, with its time, and anyone can view the history. Times come from the writer's own device, so they are helpful but not proof.
+
+## Feedback
+
+Feedback is designed for 20 to 100 people. The creator of the activity adds topics, and members answer. Stand-ins don't take part, and there is no highlighting of people who haven't answered.
+
+### Topics
+
+| Kind | Answer | Example |
+|---|---|---|
+| Yes/no | One of two | Did you do your homework? |
+| Level | A position on a short scale | Are you understanding this? |
+| Raised hand | Up or down, with an optional comment | Do you have a question? |
+| Two-ended scale | A position between two opposites | Slow down / go faster |
+| Choice | One of several | Which topic next? |
+
+Each topic also has these settings:
+
+- **Named or anonymous.** Fixed when the topic is created, so an anonymous topic can't be turned into a named one.
+- **One-time or continuous.** Also fixed. A one-time answer is final. A continuous answer can be changed at any time, and only the current one counts.
+- **Fade.** On a continuous topic, answers can stop counting after a while. The default is 5 minutes for a two-ended scale and no fade for the rest.
+- **When totals are shown.** To everyone at once, or to each person after they answer.
+
+The creator can reword, reorder, open and close topics.
+
+### Anonymous answers
+
+An anonymous answer is stored without a name, a member key, or anything else in Score's data that leads back to the member. What users should be told is: **"Names are not recorded."** That is as far as the promise goes:
+
+- The storage layer beneath the app may allow a determined person to work out which device wrote something. We accept that.
+- A modified app could answer more than once.
+- In a small group, a total can give someone away. The app withholds anonymous totals until three people have answered.
+- Comments can identify their writer, so the comment box carries a reminder.
+
+"When totals are shown" and the three-answer minimum are choices about display. The answers themselves are on every member's device.
+
+## Limits of enforcement
+
+| Enforced by the database | Enforced by the app only |
+|---|---|
+| Only a keeper enters, edits, suspends or adds proof | No score entry after an activity is finished |
+| Nobody verifies a score they entered | Nobody gets more than one round ahead of the sheet |
+| Edits can't replace or erase earlier versions | Photos are taken live |
+| Only the creator changes an activity or its topics | When totals are revealed |
+| A one-time answer can't be changed | One anonymous answer per person |
+| Data is deleted only after every member removes it | |
+
+One rule decided the split: the database protects who wrote what, and the app handles the flow of play.
+
+## Look and language
+
+- **Base color:** burnt orange, `#C2410C`, distinct from the other Sereus apps. It is close to the red used for errors, so errors and missing scores must never rely on color alone.
+- **Logo:** proposed as a raised hand holding a blank score paddle, in the same foreground/background style as Chat and Taleus.
+- **Language:** English at first, with all text kept in string files.
+- **Accessibility:** score entry must work with large text and screen readers, and be quick to use one-handed.
+
+## Privacy and terms
+
+Names, pictures, scores and answers are copied to every member's device. Removing a member stops further sharing but can't erase what they already have.
+
+A strand's creator accepts terms that make them responsible for inviting people appropriately, including getting any consent needed for minors. Such terms may not cover every legal duty, so this needs legal review before Score is promoted to schools.
+
+## Out of scope for now
+
+- Game rules, automatic scoring, betting or payments
+- Notifications while the app is closed
+- Merging players, or handing over a stand-in
+- Results across several activities
+- Teams
+
+Later possibilities are listed in [STATUS.md](STATUS.md#future-ideas).

@@ -1,0 +1,313 @@
+-- Sereus Score: sApp schema, DRAFT 1.
+--
+-- The items Sereus wraps in `declare schema App { ... }` on every score strand. The reasoning is in
+-- Schema.md. When Appeus is initialized this file moves to design/specs/domain/, which becomes its
+-- one home.
+--
+-- Conventions
+--   * Score strands are closed, so Strand.Member lists the parties. A member's Key is its identity.
+--   * A row's owner signs it. Each signature covers a tag naming the table, then the row's columns
+--     in the order written in its constraint. App code must build the same list.
+--   * Mutable rows carry a Revision that rises by one, so an old signed row cannot be put back.
+--   * Columns are NOT NULL unless marked null (the Quereus default).
+--   * At is a UTC ISO 8601 instant claimed by the writer. Nothing here trusts it.
+
+---------------------------------------------------------------------------------------------------
+-- The strand and its players
+---------------------------------------------------------------------------------------------------
+
+-- What this strand is called. One row, written by an owner (a Sereus manager).
+table StrandInfo (
+    Name text check (length(Name) between 1 and 100),
+    Revision integer,
+    SignerKey text,
+    Signature text,
+    primary key (/* empty - singleton */),
+    constraint FirstRevision check on insert (new.Revision = 1),
+    constraint NextRevision check on update (new.Revision = old.Revision + 1),
+    constraint NoDelete check on delete (false),
+    constraint ByOwner check on insert, update (
+        exists (select 1 from Strand.Manager G where G.MemberKey = new.SignerKey)
+        and verify(digest('Score.StrandInfo', new.Name, new.Revision), new.Signature, new.SignerKey, 'ed25519')
+    )
+) with tags ("optimystic.network_watch" = true);
+
+-- Someone who can have a score. A member's own player has Id = KeeperKey, so each member has at
+-- most one. Any other Id is a stand-in: a person without a device, scored by the keeper.
+table Player (
+    Id text primary key,
+    KeeperKey text,
+    Name text check (length(Name) between 1 and 60),
+    Avatar blobref null,
+    Revision integer,
+    Signature text,
+    constraint FirstRevision check on insert (new.Revision = 1),
+    constraint NextRevision check on update (new.Revision = old.Revision + 1),
+    constraint IdentityFixed check on update (new.Id = old.Id and new.KeeperKey = old.KeeperKey),
+    constraint NoDelete check on delete (false),
+    -- Nobody may create a stand-in under another member's key: it would block that member's own row.
+    constraint IdNotAnotherMember check on insert (
+        new.Id = new.KeeperKey
+        or not exists (select 1 from Strand.Member M where M.Key = new.Id)
+    ),
+    constraint ByKeeper check on insert, update (
+        exists (select 1 from Strand.Member M where M.Key = new.KeeperKey)
+        and verify(digest('Score.Player', new.Id, new.KeeperKey, new.Name, new.Avatar, new.Revision),
+            new.Signature, new.KeeperKey, 'ed25519')
+    )
+) with tags ("optimystic.network_watch" = true);
+
+---------------------------------------------------------------------------------------------------
+-- Activities of every type
+---------------------------------------------------------------------------------------------------
+
+-- Type is open text: an app that meets a type it does not know lists the activity and says an update
+-- is needed. Settings is JSON whose shape depends on Type (Schema.md, "Settings").
+table Activity (
+    Id text primary key with tags ("optimystic.fresh" = true),
+    Type text check (length(Type) between 1 and 40),
+    Name text check (length(Name) between 1 and 100),
+    Settings text,
+    CreatorKey text,
+    CreatedAt text,
+    Revision integer,
+    Signature text,
+    constraint FirstRevision check on insert (new.Revision = 1),
+    constraint NextRevision check on update (new.Revision = old.Revision + 1),
+    constraint IdentityFixed check on update (
+        new.Id = old.Id and new.Type = old.Type
+        and new.CreatorKey = old.CreatorKey and new.CreatedAt = old.CreatedAt
+    ),
+    constraint ByCreator check on insert, update (
+        exists (select 1 from Strand.Member M where M.Key = new.CreatorKey)
+        and verify(digest('Score.Activity', new.Id, new.Type, new.Name, new.Settings, new.CreatorKey,
+            new.CreatedAt, new.Revision), new.Signature, new.CreatorKey, 'ed25519')
+    ),
+    constraint PurgeAgreed check on delete (exists (select 1 from PurgeableActivity P where P.Id = old.Id))
+) with tags ("optimystic.network_watch" = true);
+
+-- One member's wish to be rid of an activity. Removed = 1 hides it from that member; setting it back
+-- to 0 restores it. Once every current member has removed it, its rows may be deleted.
+table ActivityRemoval (
+    ActivityId text,
+    MemberKey text,
+    Removed integer check (Removed in (0, 1)),
+    Revision integer,
+    Signature text,
+    primary key (ActivityId, MemberKey),
+    constraint FirstRevision check on insert (new.Revision = 1),
+    constraint NextRevision check on update (new.Revision = old.Revision + 1),
+    constraint IdentityFixed check on update (new.ActivityId = old.ActivityId and new.MemberKey = old.MemberKey),
+    constraint ByMember check on insert, update (
+        exists (select 1 from Strand.Member M where M.Key = new.MemberKey)
+        and verify(digest('Score.ActivityRemoval', new.ActivityId, new.MemberKey, new.Removed, new.Revision),
+            new.Signature, new.MemberKey, 'ed25519')
+    ),
+    constraint PurgeAgreed check on delete (exists (select 1 from PurgeableActivity P where P.Id = old.ActivityId))
+) with tags ("optimystic.network_watch" = true);
+
+-- Activities every current member has removed. Reads the state before the transaction, so one
+-- transaction can delete an activity together with the removals that permit it.
+view PurgeableActivity as
+    select A.Id as Id from committed.Activity A
+    where exists (select 1 from Strand.Member)
+        and not exists (
+            select 1 from Strand.Member M
+            where not exists (
+                select 1 from committed.ActivityRemoval R
+                where R.ActivityId = A.Id and R.MemberKey = M.Key and R.Removed = 1
+            )
+        );
+
+-- Finishing and reopening. Any member may do either. The entry with the highest (Seq, Id) is the
+-- current state; Seq is one more than the highest its writer had seen, so two members may share one.
+table ActivityEvent (
+    Id text primary key with tags ("optimystic.fresh" = true),
+    ActivityId text,
+    Seq integer check (Seq >= 1),
+    Kind text check (Kind in ('finish', 'reopen')),
+    MemberKey text,
+    At text,
+    Signature text,
+    foreign key (ActivityId) references Activity(Id),
+    constraint NoUpdate check on update (false),
+    constraint ByMember check on insert (
+        exists (select 1 from Strand.Member M where M.Key = new.MemberKey)
+        and verify(digest('Score.ActivityEvent', new.Id, new.ActivityId, new.Seq, new.Kind, new.MemberKey, new.At),
+            new.Signature, new.MemberKey, 'ed25519')
+    ),
+    constraint PurgeAgreed check on delete (exists (select 1 from PurgeableActivity P where P.Id = old.ActivityId))
+) with tags ("optimystic.network_watch" = true);
+
+---------------------------------------------------------------------------------------------------
+-- Regular scoring
+---------------------------------------------------------------------------------------------------
+
+-- A player sitting out of one activity. No row means taking part.
+table PlayerSuspension (
+    ActivityId text,
+    PlayerId text,
+    Suspended integer check (Suspended in (0, 1)),
+    Revision integer,
+    Signature text,
+    primary key (ActivityId, PlayerId),
+    foreign key (ActivityId) references Activity(Id),
+    foreign key (PlayerId) references Player(Id),
+    constraint FirstRevision check on insert (new.Revision = 1),
+    constraint NextRevision check on update (new.Revision = old.Revision + 1),
+    constraint IdentityFixed check on update (new.ActivityId = old.ActivityId and new.PlayerId = old.PlayerId),
+    constraint ByKeeper check on insert, update (exists (
+        select 1 from Player P join Strand.Member M on M.Key = P.KeeperKey
+        where P.Id = new.PlayerId
+            and verify(digest('Score.PlayerSuspension', new.ActivityId, new.PlayerId, new.Suspended, new.Revision),
+                new.Signature, P.KeeperKey, 'ed25519')
+    )),
+    constraint PurgeAgreed check on delete (exists (select 1 from PurgeableActivity P where P.Id = old.ActivityId))
+) with tags ("optimystic.network_watch" = true);
+
+-- Every version of every score. An edit is a new row with the next Revision; the highest is current.
+-- The first revision for a round is the entry, the rest are its audit history.
+table ScoreEntry (
+    ActivityId text,
+    PlayerId text,
+    Round integer check (Round >= 1),
+    Revision integer check (Revision >= 1),
+    Points integer,
+    At text,
+    Signature text,
+    primary key (ActivityId, PlayerId, Round, Revision),
+    foreign key (ActivityId) references Activity(Id),
+    foreign key (PlayerId) references Player(Id),
+    constraint NoUpdate check on update (false),
+    constraint NextRevision check on insert (
+        new.Revision = 1 + coalesce((
+            select max(E.Revision) from committed.ScoreEntry E
+            where E.ActivityId = new.ActivityId and E.PlayerId = new.PlayerId and E.Round = new.Round
+        ), 0)
+    ),
+    constraint ByKeeper check on insert (exists (
+        select 1 from Player P join Strand.Member M on M.Key = P.KeeperKey
+        where P.Id = new.PlayerId
+            and verify(digest('Score.ScoreEntry', new.ActivityId, new.PlayerId, new.Round, new.Revision,
+                new.Points, new.At), new.Signature, P.KeeperKey, 'ed25519')
+    )),
+    constraint PurgeAgreed check on delete (exists (select 1 from PurgeableActivity P where P.Id = old.ActivityId))
+) with tags ("optimystic.network_watch" = true);
+
+-- A member vouching for one version of a score. It names the Revision, so an edit leaves the old
+-- verification behind on the version it was given for.
+table Verification (
+    ActivityId text,
+    PlayerId text,
+    Round integer,
+    Revision integer,
+    VerifierKey text,
+    At text,
+    Signature text,
+    primary key (ActivityId, PlayerId, Round, Revision, VerifierKey),
+    foreign key (ActivityId, PlayerId, Round, Revision) references ScoreEntry(ActivityId, PlayerId, Round, Revision),
+    constraint NoUpdate check on update (false),
+    -- Not the keeper, who entered the score. A member's own player has that member as keeper, so this
+    -- also stops anyone verifying their own score.
+    constraint NotOwnEntry check on insert (
+        not exists (select 1 from Player P where P.Id = new.PlayerId and P.KeeperKey = new.VerifierKey)
+    ),
+    constraint ByVerifier check on insert (
+        exists (select 1 from Strand.Member M where M.Key = new.VerifierKey)
+        and verify(digest('Score.Verification', new.ActivityId, new.PlayerId, new.Round, new.Revision,
+            new.VerifierKey, new.At), new.Signature, new.VerifierKey, 'ed25519')
+    ),
+    constraint PurgeAgreed check on delete (exists (select 1 from PurgeableActivity P where P.Id = old.ActivityId))
+) with tags ("optimystic.network_watch" = true);
+
+-- A photo supporting one version of a score. Insert-only: replacing one means a new score revision.
+table Proof (
+    Id text primary key with tags ("optimystic.fresh" = true),
+    ActivityId text,
+    PlayerId text,
+    Round integer,
+    Revision integer,
+    Photo blobref,
+    At text,
+    Signature text,
+    foreign key (ActivityId, PlayerId, Round, Revision) references ScoreEntry(ActivityId, PlayerId, Round, Revision),
+    constraint NoUpdate check on update (false),
+    constraint ByKeeper check on insert (exists (
+        select 1 from Player P join Strand.Member M on M.Key = P.KeeperKey
+        where P.Id = new.PlayerId
+            and verify(digest('Score.Proof', new.Id, new.ActivityId, new.PlayerId, new.Round, new.Revision,
+                new.Photo, new.At), new.Signature, P.KeeperKey, 'ed25519')
+    )),
+    constraint PurgeAgreed check on delete (exists (select 1 from PurgeableActivity P where P.Id = old.ActivityId))
+) with tags ("optimystic.network_watch" = true);
+
+---------------------------------------------------------------------------------------------------
+-- Feedback
+---------------------------------------------------------------------------------------------------
+
+-- A question put to the strand by the activity's creator. What decides how answers are recorded is
+-- fixed at creation, so a topic answered as anonymous can never become a named one.
+table Topic (
+    Id text primary key with tags ("optimystic.fresh" = true),
+    ActivityId text,
+    Position integer,
+    Prompt text check (length(Prompt) between 1 and 300),
+    Kind text check (length(Kind) between 1 and 40),    -- yesno | level | hand | scale | choice
+    Anonymous integer check (Anonymous in (0, 1)),
+    OneTime integer check (OneTime in (0, 1)),          -- 1: one answer, final. 0: continuous
+    Settings text,                                      -- JSON by Kind (Schema.md, "Settings")
+    IsOpen integer check (IsOpen in (0, 1)),
+    Revision integer,
+    Signature text,
+    foreign key (ActivityId) references Activity(Id),
+    constraint FirstRevision check on insert (new.Revision = 1),
+    constraint NextRevision check on update (new.Revision = old.Revision + 1),
+    constraint MeaningFixed check on update (
+        new.Id = old.Id and new.ActivityId = old.ActivityId and new.Kind = old.Kind
+        and new.Anonymous = old.Anonymous and new.OneTime = old.OneTime
+    ),
+    constraint ByCreator check on insert, update (exists (
+        select 1 from Activity A join Strand.Member M on M.Key = A.CreatorKey
+        where A.Id = new.ActivityId
+            and verify(digest('Score.Topic', new.Id, new.ActivityId, new.Position, new.Prompt, new.Kind,
+                new.Anonymous, new.OneTime, new.Settings, new.IsOpen, new.Revision),
+                new.Signature, A.CreatorKey, 'ed25519')
+    )),
+    constraint PurgeAgreed check on delete (exists (select 1 from PurgeableActivity P where P.Id = old.ActivityId))
+) with tags ("optimystic.network_watch" = true);
+
+-- An answer to a topic. AnswerKey signs it and owns it:
+--   named topic      the member's key, so the answer is attributed and each member has one
+--   anonymous topic  the public half of a key pair made for this topic alone. Nothing here links it
+--                    to a member, and still nobody else can change the answer.
+table Answer (
+    TopicId text,
+    AnswerKey text,
+    ActivityId text,
+    Value integer,
+    Comment text null check (Comment is null or length(Comment) between 1 and 500),
+    At text,                                            -- whole minutes on an anonymous topic
+    Revision integer,
+    Signature text,
+    primary key (TopicId, AnswerKey),
+    foreign key (TopicId) references Topic(Id),
+    constraint FirstRevision check on insert (new.Revision = 1),
+    constraint NextRevision check on update (new.Revision = old.Revision + 1),
+    constraint IdentityFixed check on update (
+        new.TopicId = old.TopicId and new.AnswerKey = old.AnswerKey and new.ActivityId = old.ActivityId
+    ),
+    constraint OneTimeIsFinal check on update (
+        exists (select 1 from Topic T where T.Id = new.TopicId and T.OneTime = 0)
+    ),
+    -- Named: must be a member. Anonymous: must NOT be, so a member key is never recorded by mistake.
+    constraint KeyFitsTopic check on insert (exists (
+        select 1 from Topic T where T.Id = new.TopicId and T.ActivityId = new.ActivityId
+            and T.Anonymous = (case when exists (select 1 from Strand.Member M where M.Key = new.AnswerKey)
+                then 0 else 1 end)
+    )),
+    constraint ByAnswerKey check on insert, update (
+        verify(digest('Score.Answer', new.TopicId, new.AnswerKey, new.ActivityId, new.Value, new.Comment,
+            new.At, new.Revision), new.Signature, new.AnswerKey, 'ed25519')
+    ),
+    constraint PurgeAgreed check on delete (exists (select 1 from PurgeableActivity P where P.Id = old.ActivityId))
+) with tags ("optimystic.network_watch" = true);
