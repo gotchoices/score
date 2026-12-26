@@ -1,10 +1,13 @@
 // What the others notice when someone disappears in the middle of a game. Every person is a process of
 // their own, so that one can be killed (the app was closed) or frozen (asleep, or out of range).
-// READS=1 times each person's reads after that instead of playing on. RELAY=<address> uses that relay.
+// READS=1 times each person's reads after that instead of playing on. RELAY=<address> uses that relay, and RELAY=none uses none.
+// CADRON=<path of Sereus's cadre.js> gives the first person an always-on machine.
 // Usage: node scripts/vanish-trial.mjs [people] [kill|freeze] [how many vanish]
 import { fork } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { foundScoreStrand, inviteToStrand, joinScoreStrand, openScoreStrand } from '../dist/sereus/index.js';
+import { decodeNodeClaimPayload } from '@serfab/cadre-core';
+import { startCadron } from '../src/testing/cadron.ts';
 import { startParty, startRelay, until } from '../src/testing/node-party.ts';
 
 const PATIENCE = 40_000;
@@ -16,6 +19,7 @@ async function person() {
   let node, strandId, strand;
   const act = {
     start: async (name, relay) => { node = await startParty(name, relay, 'offline'); },
+    claim: async code => { await node.claimNode(decodeNodeClaimPayload(code)); },
     found: async () => { strandId = await foundScoreStrand(node); strand = await openScoreStrand(node, strandId); return strandId; },
     invite: async () => inviteToStrand(node, strandId, { uses: 20, expiresInMs: 3_600_000 }),
     join: async invitation => { strandId = await joinScoreStrand(node, invitation); strand = await openScoreStrand(node, strandId); },
@@ -48,7 +52,7 @@ async function trial() {
   const [people = '4', how = 'kill', gone = '1'] = process.argv.slice(2);
   const began = Date.now();
   const log = line => console.log(`${((Date.now() - began) / 1000).toFixed(1).padStart(6)}s  ${line}`);
-  const relay = process.env.RELAY ? { addr: process.env.RELAY, stop: async () => undefined } : await startRelay();
+  const relay = process.env.RELAY === 'none' ? { addr: null, stop: async () => undefined } : process.env.RELAY ? { addr: process.env.RELAY, stop: async () => undefined } : await startRelay();
   const add = name => {
     const child = fork(fileURLToPath(import.meta.url), { stdio: ['ignore', 'ignore', 'ignore', 'ipc'] });
     const waiting = new Map();
@@ -69,12 +73,19 @@ async function trial() {
         .catch(() => { throw new Error(`gave up at ${last?.scores} scores, ${last?.waiting} waiting`); }), PATIENCE + 5000);
   };
 
+  const cadron = process.env.CADRON ? await startCadron(process.env.CADRON) : null;
+  if (cadron) log(`a cadron is waiting, in ${cadron.dir}`);
+
   const all = Array.from({ length: Number(people) }, (_, i) => add(`P${i + 1}`));
   try {
     await Promise.all(all.map(p => p.ask('start', p.name, relay.addr)));
+    if (cadron) await timed('P1 claims the cadron', () => all[0].ask('claim', cadron.code));
     await all[0].ask('found');
     const invitation = await all[0].ask('invite');
-    for (const p of all.slice(1)) await p.ask('join', invitation);
+    for (const p of all.slice(1)) {
+      await timed(`  ${p.name} joins`, () => until(() => p.ask('join', invitation).then(() => true, error => { p.why = error.message; return false; }), 'the join', PATIENCE)
+        .catch(() => { throw new Error(p.why); }), PATIENCE + 5000);
+    }
     await Promise.all(all.map(p => p.ask('name', p.name)));
     const game = await all[0].ask('game');
     await Promise.all(all.map(p => until(async () => (await p.ask('see', game)).game, 'the game')));
@@ -112,6 +123,7 @@ async function trial() {
     log(`stopped: ${error.message}`);
   } finally {
     for (const p of all) p.child.kill('SIGKILL');
+    cadron?.process.kill('SIGKILL');
     await relay.stop();
     process.exit(0);
   }

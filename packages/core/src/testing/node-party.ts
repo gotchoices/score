@@ -37,10 +37,10 @@ export async function startRelay(host = '127.0.0.1', port = 0, seed?: Uint8Array
 
 /**
  * A person's device: its own party, memory storage, and no way to be reached but the relay, like a
- * phone. It can queue writes on its own disk; `node.setStrandOfflineMode` turns that on for a strand.
+ * phone. Without a relay nobody can reach it. It can queue writes on its own disk; `node.setStrandOfflineMode` turns that on for a strand.
  */
 export async function startParty(
-  tag: string, relayAddr: string, mode: 'online' | 'offline' = 'online',
+  tag: string, relayAddr: string | null, mode: 'online' | 'offline' = 'online',
 ): Promise<CadreNode> {
   const scopes = new Map<string, OpenNodeStorage>();
   const journals = new Map<string, FileKVStore>();
@@ -60,7 +60,7 @@ export async function startParty(
     network: {
       transports: [webSockets(), circuitRelayTransport()] as never,
       listenAddrs: [],
-      relayAddrs: [relayAddr],
+      relayAddrs: relayAddr ? [relayAddr] : [],
       requireRelay: false,
       connectionGater: { denyDialMultiaddr: () => false },
     },
@@ -79,7 +79,7 @@ export async function startParty(
   await node.start();
   const genesis = await runOwnerGenesis(node, { keyStore: new InMemoryKeyStore(), label: tag });
   if (genesis !== 'enrolled') throw new Error(`${tag}: owner genesis did not enrol (${String(genesis)})`);
-  await until(() => node.getMultiaddrs().length > 0, `${tag} to be reachable`);
+  if (relayAddr) await until(() => node.getMultiaddrs().length > 0, `${tag} to be reachable`);
   return node;
 }
 
