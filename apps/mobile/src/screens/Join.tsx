@@ -89,7 +89,7 @@ function Joining({ navigation, invitation, strandName }: {
         : strandId ? <Txt muted accessibilityLiveRegion="polite">{progress}</Txt> : <Busy text={progress} />}
       {slow && !strandId && !failure ? <Txt muted accessibilityLiveRegion="polite">{strings.join.slow}</Txt> : null}
       <Field label={strings.join.nameLabel} note={strings.join.nameNote} value={name} onChangeText={setName} maxLength={40}
-        autoCapitalize="words" editable={!confirmed} testID="join-name" />
+        autoCapitalize="words" returnKeyType="done" onSubmitEditing={() => { if (name.trim() && !failure) setConfirmed(true); }} editable={!confirmed} testID="join-name" />
     </Page>
   );
 }

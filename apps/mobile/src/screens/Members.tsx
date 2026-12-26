@@ -15,6 +15,7 @@ export function Members({ route }: ScreenProps<'Members'>) {
   });
   if (!data) return <Page>{null}</Page>;
   const nameOf = (key: string) => data.players.find(p => p.id === key)?.name || strings.members.noName;
+  const members = [...data.members].sort((a, b) => Number(b === data.me) - Number(a === data.me) || nameOf(a).localeCompare(nameOf(b)));
   const manage = data.managers.includes(data.me);
   const change = async (key: string, title: string, body: string, act: () => ReturnType<typeof model.makeManager>, destructive = false) => {
     if (!(await confirm(title, body, title, destructive))) return;
@@ -30,7 +31,7 @@ export function Members({ route }: ScreenProps<'Members'>) {
   };
   return (
     <Page>
-      {data.members.map(key => {
+      {members.map(key => {
         const isManager = data.managers.includes(key);
         const me = key === data.me;
         return (

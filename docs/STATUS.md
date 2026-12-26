@@ -1,6 +1,6 @@
 # Status
 
-**Stage 3 is under way. The core has the score sheet, standings and sample games. The two apps have no screens yet; mobile now includes Sereus and the core. The backend for regular scoring works on a live strand. It also works on two Android phones. Next: navigation, and the score sheet screen.**
+**The Android app keeps score. People can start a strand, invite others, play, correct and verify scores, keep score for a stand-in, step away and leave. Three phones have played a round with no computer involved. The web app is still a placeholder. Next: faster joining, then the web app.**
 
 ## Stages
 
@@ -36,26 +36,29 @@ Done in Node and with throwaway screens, before building much UI.
 - [x] Several parties join one strand and keep score ([results](Sereus.md#what-the-first-trials-showed))
 - [ ] Join time, and several people joining at once: too slow, cause not known
 - [x] Two Android phones join a strand and keep score with a computer
-- [ ] QR code density
+- [ ] QR code density: read from a screenshot, not yet by a phone's camera
 - [ ] Safari on iPhone
-- [ ] Phones only, with a relay
+- [x] Phones only, with a relay
 - [ ] iPhone, or its simulator
 
 ### 5. Regular scoring
-- [ ] Create, join and name a strand
-- [ ] Score sheet, entry, editing and history
-- [ ] Stand-ins, suspend and hide
-- [ ] Finish and reopen
-- [ ] Landing page and app links
-- [ ] Mobile and web
+- [x] Create, join and name a strand (mobile)
+- [x] Score sheet, entry, editing and history (mobile)
+- [x] Stand-ins, suspend and hide (mobile)
+- [x] Finish and reopen (mobile)
+- [ ] Rename a game, or change its settings
+- [x] Landing page
+- [ ] App links: in the app; they need the site published again, and iOS needs Associated Domains
+- [ ] The same in the web app
 - [ ] Presentation view (web)
 
 ### 6. Trust and housekeeping
-- [ ] Verification
+- [x] Verification (mobile)
 - [ ] Photo proof
-- [ ] Remove, restore and delete activities
-- [ ] Managers: remove members, promote
-- [ ] Offline entry with unsent markers
+- [x] Remove, restore and delete activities (mobile)
+- [x] Managers: remove members, promote (mobile)
+- [ ] Manager invitations
+- [x] Offline entry with unsent markers (mobile)
 
 ### 7. Feedback
 - [ ] Load test with 30 to 100 parties
@@ -64,7 +67,7 @@ Done in Node and with throwaway screens, before building much UI.
 - [ ] Live totals for the presenter, and topics in the presentation view
 
 ### 8. Release preparation
-- [ ] Android release: lanes and `publish` script written ([how](../apps/mobile/README.md#release)); not yet run with the real key
+- [ ] Android release: test build published with the real key ([how](../apps/mobile/README.md#release)); not in a store
 - [ ] Terms of use, with legal advice
 - [ ] Accessibility review
 - [ ] Store listings

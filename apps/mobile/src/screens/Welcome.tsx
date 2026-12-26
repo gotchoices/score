@@ -9,6 +9,7 @@ export function Welcome({ navigation }: ScreenProps<'Welcome'>) {
   const model = useModel();
   const [name, setName] = useState('');
   const go = async () => {
+    if (!name.trim()) return;
     await model.setProfileName(name);
     navigation.replace('Strands');
   };
@@ -18,7 +19,7 @@ export function Welcome({ navigation }: ScreenProps<'Welcome'>) {
       <Txt tone="title" center>{strings.welcome.title}</Txt>
       <Txt muted center>{strings.welcome.body}</Txt>
       <Field label={strings.welcome.nameLabel} note={strings.welcome.note} value={name} onChangeText={setName} maxLength={40}
-        autoCapitalize="words" autoComplete="given-name" returnKeyType="done" testID="welcome-name" />
+        autoCapitalize="words" autoComplete="given-name" returnKeyType="done" onSubmitEditing={() => { void go(); }} testID="welcome-name" />
     </Page>
   );
 }

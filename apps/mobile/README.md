@@ -1,6 +1,6 @@
 # Sereus Score: mobile
 
-React Native (bare, TypeScript) for Android and iOS. App id `org.sereus.score`. It is a scaffold: screens come after the stories in `design/stories/mobile/`.
+React Native (bare, TypeScript) for Android and iOS. App id `org.sereus.score`. The screens follow the stories in `design/stories/mobile/`, and all logic is in `packages/core`.
 
 ```bash
 yarn install
@@ -15,6 +15,12 @@ yarn ios
 |---|---|
 | `yarn typecheck`, `yarn lint`, `yarn test` | Checks |
 | `yarn icons:android`, `yarn icons:ios` | Remake the icons from `packages/resources/brand/logo.svg` |
+
+**Working on screens.** A development build can run on sample games, without Sereus. The names are in [samples.ts](../../packages/core/src/local/samples.ts), and `none` is a first start:
+
+```bash
+adb shell am start -a android.intent.action.VIEW -d sereus-score://sample/fridayRummy org.sereus.score
+```
 
 **Devices and ports.** Put your own settings in `.env.ports.local`, which git ignores. [env-defaults.sh](env-defaults.sh) lists them.
 

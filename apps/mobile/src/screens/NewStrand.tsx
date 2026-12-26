@@ -9,6 +9,7 @@ export function NewStrand({ navigation }: ScreenProps<'NewStrand'>) {
   const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
   const create = async () => {
+    if (!name.trim()) return;
     setBusy(true);
     const created = await model.createStrand(name);
     setBusy(false);
@@ -23,7 +24,7 @@ export function NewStrand({ navigation }: ScreenProps<'NewStrand'>) {
     )}>
       <Txt muted>{strings.strands.emptyBody.split('. ')[0]}.</Txt>
       <Field label={strings.newStrand.label} placeholder={strings.newStrand.placeholder} note={strings.newStrand.note} value={name}
-        onChangeText={setName} maxLength={60} autoFocus autoCapitalize="words" editable={!busy} testID="strand-name" />
+        onChangeText={setName} maxLength={60} autoFocus returnKeyType="done" onSubmitEditing={() => { void create(); }} autoCapitalize="words" editable={!busy} testID="strand-name" />
     </Page>
   );
 }

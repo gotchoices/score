@@ -1,7 +1,8 @@
 import { type Colors, colors, strings } from '@score/resources';
+import { useHeaderHeight } from '@react-navigation/elements';
 import React from 'react';
 import {
-  ActivityIndicator, Pressable, ScrollView, type StyleProp, StyleSheet, Text, TextInput, type TextInputProps, type TextStyle, useColorScheme,
+  ActivityIndicator, KeyboardAvoidingView, Pressable, ScrollView, type StyleProp, StyleSheet, Text, TextInput, type TextInputProps, type TextStyle, useColorScheme,
   View, type ViewStyle,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -24,22 +25,22 @@ export function Txt({ tone = 'body', muted, color, center, style, ...props }: {
   );
 }
 
-/** A scrolling page with room for the keyboard and the edges of the screen. */
+/** A scrolling page. It ends above the keyboard, which newer versions of Android would let cover the footer. */
 export function Page({ children, footer }: { children: React.ReactNode; footer?: React.ReactNode }) {
   const c = useColors();
   const insets = useSafeAreaInsets();
+  const headerHeight = useHeaderHeight();
   return (
-    <View style={[styles.fill, { backgroundColor: c.background }]}>
+    <KeyboardAvoidingView behavior="padding" keyboardVerticalOffset={headerHeight} style={[styles.fill, { backgroundColor: c.background }]}>
       <ScrollView
         style={styles.fill}
         contentContainerStyle={[styles.page, { paddingBottom: footer ? 16 : 16 + insets.bottom }]}
         keyboardShouldPersistTaps="handled"
-        automaticallyAdjustKeyboardInsets
       >
         {children}
       </ScrollView>
       {footer ? <View style={[styles.footer, { paddingBottom: 12 + insets.bottom, borderColor: c.border }]}>{footer}</View> : null}
-    </View>
+    </KeyboardAvoidingView>
   );
 }
 
@@ -125,7 +126,7 @@ export function Row({ title, detail, right, onPress, highlight, testID, children
           {detail ? <Txt tone="small" muted>{detail}</Txt> : null}
         </View>
         {right ? <Txt tone="small" muted>{right}</Txt> : null}
-        {onPress ? <Txt muted accessibilityLabel="">›</Txt> : null}
+        {onPress ? <View aria-hidden importantForAccessibility="no-hide-descendants"><Txt muted>›</Txt></View> : null}
       </View>
       {children}
     </>

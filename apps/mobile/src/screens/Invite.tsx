@@ -19,7 +19,8 @@ export function Invite({ route }: ScreenProps<'Invite'>) {
   const [state, setState] = useState<'idle' | 'making' | 'failed'>('idle');
   const { data: names } = useStrandData(strandId, async strand => {
     const [members, players] = await Promise.all([strand.memberKeys(), strand.players()]);
-    return members.map(key => players.find(p => p.id === key)?.name ?? strings.members.noName);
+    return members.map(key => players.find(p => p.id === key)?.name ?? strings.members.noName)
+      .sort((a, b) => a.localeCompare(b));
   });
   const expired = !!invitation && new Date(invitation.expiresAt).getTime() <= Date.now();
 

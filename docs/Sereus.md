@@ -76,6 +76,20 @@ The processor was mostly idle during slow joins, and the delays come in steps of
 
 Two phones joining together took no longer than one after the other. Larger groups on phones are not tested. The [trial](../apps/mobile/trial/README.md) can be repeated.
 
+**With the app itself** (same day, release build): phones only, with no computer taking part, meeting through the public relay. One run, timed by reading the screens, so each figure can be a few seconds high.
+
+| What | Result |
+|---|---|
+| Start a strand and show its QR code (S21) | about 3 s |
+| Two S7s join together | about 30 s each |
+| A fourth person joins during the game (emulator) | over 30 s, not timed exactly |
+| A new game appears on the others | 5 s |
+| Three scores saved together appear everywhere | about 20 s |
+| A score entered offline arrives after reconnecting | 11 s on one phone, and longer on another |
+| Leaving is seen by a manager | up to 45 s |
+
+The link was 633 characters long. A computer read its QR code from the S21's screenshot at once. Scanning with a phone's camera is not tested.
+
 **What this means for Score**
 
 - **Scores use offline mode,** so that entering one never waits for the others.
