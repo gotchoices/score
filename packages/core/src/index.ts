@@ -1,5 +1,6 @@
 export * from './model/types.js';
 export * from './model/sheet.js';
+export * from './model/entry.js';
 export * from './model/history.js';
 export * from './protocol/signed-fields.js';
 export * from './protocol/sign.js';

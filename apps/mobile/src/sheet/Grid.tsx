@@ -1,4 +1,4 @@
-import { type Cell, type Column, scoreKey, type Sheet } from '@score/core';
+import { type Cell, cellAt, type Column, displayOrder, roundsToShow, scoreKey, type Sheet } from '@score/core';
 import { strings } from '@score/resources';
 import React, { useRef } from 'react';
 import { Pressable, ScrollView, type ScrollViewInstance, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
@@ -26,15 +26,11 @@ export function Grid({ sheet, activityId, memberKey, unsent, onPress }: Props) {
   const scale = Math.min(Math.max(fontScale, 1), 1.6);
 
   const me = sheet.columns.find(column => column.player.id === memberKey);
-  // The stand-ins kept here come next to one's own column.
-  const others = sheet.columns.filter(column => column !== me).sort((a, b) => Number(b.mine) - Number(a.mine));
+  const others = displayOrder(sheet).filter(column => column !== me);
   const roundWidth = ROUND_WIDTH * scale;
   const columnWidth = Math.max(MIN_COLUMN * scale, (width - 2 * EDGE - roundWidth) / Math.max(sheet.columns.length, 1));
   const rowHeight = 48 * scale;
-  const last = Math.max(sheet.rounds.length, ...sheet.columns.map(column => column.next?.round ?? 0));
-  const rounds = Array.from({ length: last }, (_, i) => i + 1);
-  const cellAt = (column: Column, round: number): Cell | null =>
-    column.cells[round - 1] ?? (column.next?.round === round ? column.next : null);
+  const rounds = roundsToShow(sheet);
 
   const heading = (column: Column) => (
     <View

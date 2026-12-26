@@ -1,4 +1,4 @@
-import { blanksToFill, type Cell, type Column, latestEvent, scoreKey } from '@score/core';
+import { blanksToFill, type Cell, cellAt, type Column, followingEntry, latestEvent, myColumns, nextEntry, scoreKey } from '@score/core';
 import { strings } from '@score/resources';
 import React, { useLayoutEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
@@ -13,10 +13,6 @@ import { StatusBanner } from '../StatusBanner';
 import { Banner, Busy, Button, Page, Txt, useColors } from '../ui';
 
 type Open = { kind: 'enter' | 'details'; playerId: string; round: number } | { kind: 'menu' } | null;
-
-const firstBlank = (column: Column): Cell | null => column.cells.find(c => c.blank && c.canEnter) ?? column.next;
-const cellOf = (column: Column, round: number): Cell | null =>
-  column.cells[round - 1] ?? (column.next?.round === round ? column.next : null);
 
 export function Sheet({ navigation, route }: ScreenProps<'Sheet'>) {
   const { strandId, activityId } = route.params;
@@ -42,13 +38,10 @@ export function Sheet({ navigation, route }: ScreenProps<'Sheet'>) {
 
   const { sheet, activity } = game;
   const { settings } = activity;
-  const mine = sheet.columns.filter(column => column.mine).sort((a, b) => Number(a.isStandIn) - Number(b.isStandIn));
+  const mine = myColumns(sheet);
   const nameOf = (key: string) => activity.players.find(p => p.id === key)?.name ?? strings.members.noName;
   const reached = sheet.columns.filter(column => column.targetReached);
-  // The oldest blank among the players kept here. One's own comes first in the same round.
-  const next = mine.filter(column => !column.suspended)
-    .flatMap(column => { const cell = firstBlank(column); return cell ? [{ column, cell }] : []; })
-    .sort((a, b) => a.cell.round - b.cell.round)[0];
+  const next = nextEntry(sheet);
 
   const press = (column: Column, cell: Cell) =>
     setOpen({ kind: cell.points === null && cell.revision === 0 ? 'enter' : 'details', playerId: column.player.id, round: cell.round });
@@ -58,7 +51,7 @@ export function Sheet({ navigation, route }: ScreenProps<'Sheet'>) {
     // Entering a score is taken as coming back.
     if (column.suspended) report(await strand.setParticipation(activityId, column.player.id, false));
     // Someone who keeps several players goes straight on to the next one's score for the round.
-    const following = mine.slice(mine.indexOf(column) + 1).find(other => !other.suspended && firstBlank(other)?.round === round);
+    const following = followingEntry(sheet, column.player.id, round);
     setOpen(following ? { kind: 'enter', playerId: following.player.id, round } : null);
     await reload();
   };
@@ -109,7 +102,7 @@ export function Sheet({ navigation, route }: ScreenProps<'Sheet'>) {
       );
     }
     const column = sheet.columns.find(x => x.player.id === open.playerId);
-    const cell = column && cellOf(column, open.round);
+    const cell = column && cellAt(column, open.round);
     if (!column || !cell) return null;
     if (open.kind === 'enter') {
       return (
