@@ -23,6 +23,7 @@
     <p class="muted small">{strings.settings.profileNote}</p>
     <button class="button" disabled={!name.trim() || name.trim() === live().profileName()}>{strings.common.save}</button>
   </form>
+  <a class="button" href={paths.cadrons}>{strings.cadrons.title}</a>
   <h2>{strings.settings.relay}</h2>
   <p class="muted">{strings.settings.relayNote}</p>
   <p>{live().status().connected ? strings.settings.connected : strings.settings.notConnected}</p>

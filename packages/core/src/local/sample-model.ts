@@ -1,5 +1,5 @@
 import { Listeners } from '../app/listeners.js';
-import type { ScoreModel, StrandSummary, Unsent } from '../app/score-model.js';
+import type { Cadron, ScoreModel, StrandSummary, Unsent } from '../app/score-model.js';
 import { DeviceRecords, memoryStore } from '../app/store.js';
 import { fail, ok } from '../backend/result.js';
 import type { ScoreStrand } from '../backend/score-strand.js';
@@ -19,6 +19,7 @@ export interface SampleOptions {
   profileName?: string | null;
   connected?: boolean;
   unsent?: Unsent;
+  cadrons?: readonly Cadron[];
 }
 
 const SAMPLE_INVITATION = 'c2FtcGxlLWludml0YXRpb24'.repeat(16);
@@ -36,6 +37,8 @@ export async function createSampleModel(options: SampleOptions = {}): Promise<Sc
   let list: StrandSummary[] = [];
   let relay = '/dns4/relay.example.org/tcp/443/wss';
   let unsent: Unsent = options.unsent ?? { count: 0, scores: new Set(), refused: 0, held: false };
+
+  let cadrons = options.cadrons ?? [];
 
   const add = (id: string, local: LocalStrand, member: string, name: string, activeGame?: string): void => {
     open.set(id, local.as(member));
@@ -104,6 +107,16 @@ export async function createSampleModel(options: SampleOptions = {}): Promise<Sc
       await records.set('hidden', { ...records.get('hidden'), [activityId]: [...ids] });
       listeners.notify();
     },
+    cadrons: async () => ({ ok: true, value: cadrons }),
+    inspectCadron: async code => (code.trim().startsWith('sereus-join:')
+      ? { ok: true, value: { id: '12D3KooWSampleCadron', host: 'home.example.org', anywhere: true, secure: true } }
+      : { ok: false, kind: 'not-a-code', message: 'Not a code' }),
+    async addCadron() {
+      if (!connected) return { ok: false, kind: 'unreachable', message: 'No connection' };
+      cadrons = [...cadrons, { id: '12D3KooWSampleCadron', host: 'home.example.org', alwaysOn: true, connected: true }];
+      return { ok: true, value: undefined };
+    },
+    async removeCadron(id) { cadrons = cadrons.filter(c => c.id !== id); return { ok: true, value: undefined }; },
     relay: () => relay,
     defaultRelay: '/dns4/relay.example.org/tcp/443/wss',
     async setRelay(address) { relay = address; listeners.notify(); return ok(undefined); },

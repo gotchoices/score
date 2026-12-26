@@ -4,7 +4,7 @@ import { useModel } from '../model';
 import type { ScreenProps } from '../navigation/types';
 import { Banner, Button, Field, Page, Txt } from '../ui';
 
-export function Settings(_props: ScreenProps<'Settings'>) {
+export function Settings({ navigation }: ScreenProps<'Settings'>) {
   const model = useModel();
   const [name, setName] = useState(model.profileName() ?? '');
   const [relay, setRelay] = useState(model.relay());
@@ -20,6 +20,7 @@ export function Settings(_props: ScreenProps<'Settings'>) {
     <Page>
       <Field label={strings.settings.profile} note={strings.settings.profileNote} value={name} onChangeText={setName} maxLength={40} autoCapitalize="words" testID="profile-name" />
       <Button label={strings.common.save} kind="secondary" disabled={!name.trim() || name.trim() === model.profileName()} onPress={() => { void model.setProfileName(name); }} />
+      <Button label={strings.cadrons.title} kind="secondary" onPress={() => navigation.navigate('Cadrons')} testID="open-cadrons" />
       <Txt tone="heading">{strings.settings.relay}</Txt>
       <Txt muted>{strings.settings.relayNote}</Txt>
       <Txt>{model.status().connected ? strings.settings.connected : strings.settings.notConnected}</Txt>

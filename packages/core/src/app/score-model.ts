@@ -56,6 +56,27 @@ export interface Unsent {
   held: boolean;
 }
 
+/** One of this person's other machines. */
+export interface Cadron {
+  id: string;
+  /** Its address on the network, or null if it has published none. */
+  host: string | null;
+  alwaysOn: boolean;
+  /** This device is connected to it now. */
+  connected: boolean;
+}
+/** What a cadron's code says, to be approved before the machine is added. */
+export interface CadronPreview {
+  id: string;
+  host: string | null;
+  /** It can be reached from anywhere, rather than only from its own network. */
+  anywhere: boolean;
+  /** It has an address that a page served over https may use. */
+  secure: boolean;
+}
+export type CadronErrorKind = 'not-a-code' | 'already-added' | 'unreachable' | 'refused' | 'failed';
+export type CadronResult<T = void> = { ok: true; value: T } | { ok: false; kind: CadronErrorKind; message: string };
+
 export const scoreKey = (activityId: string, playerId: string, round: number): string =>
   `${activityId}/${playerId}/${round}`;
 
@@ -103,6 +124,14 @@ export interface ScoreModel {
   /** Ids of the players hidden on this device in one activity. */
   hidden(activityId: string): readonly string[];
   setHidden(activityId: string, playerIds: readonly string[]): Promise<void>;
+
+  /** This person's other machines. */
+  cadrons(): Promise<CadronResult<readonly Cadron[]>>;
+  /** Reads a cadron's code without using it. */
+  inspectCadron(code: string): Promise<CadronResult<CadronPreview>>;
+  /** Adds the machine a code names. Ask the person first, since anyone can send a code. May take two minutes. */
+  addCadron(code: string): Promise<CadronResult>;
+  removeCadron(id: string): Promise<CadronResult>;
 
   relay(): string;
   defaultRelay: string;

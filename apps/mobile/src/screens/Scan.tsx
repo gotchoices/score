@@ -1,5 +1,6 @@
 import { parseInviteLink } from '@score/core';
 import { strings } from '@score/resources';
+import { isNodeCode } from '@serfab/cadre-client';
 import React, { useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -8,7 +9,8 @@ import type { ScreenProps } from '../navigation/types';
 import { Txt } from '../ui';
 import { CameraAccess } from '../ui/CameraAccess';
 
-export function Scan({ navigation }: ScreenProps<'Scan'>) {
+export function Scan({ navigation, route }: ScreenProps<'Scan'>) {
+  const forCadron = route.params?.cadron === true;
   const insets = useSafeAreaInsets();
   const [wrong, setWrong] = useState(false);
   const found = useRef(false);
@@ -18,9 +20,10 @@ export function Scan({ navigation }: ScreenProps<'Scan'>) {
     onCodeScanned: codes => {
       const link = codes[0]?.value;
       if (!link || found.current) return;
-      if (!parseInviteLink(link)) { setWrong(true); return; }
+      if (forCadron ? !isNodeCode(link) : !parseInviteLink(link)) { setWrong(true); return; }
       found.current = true;
-      navigation.popTo('Join', { link });
+      if (forCadron) navigation.popTo('Cadrons', { code: link });
+      else navigation.popTo('Join', { link });
     },
   });
 
@@ -32,7 +35,7 @@ export function Scan({ navigation }: ScreenProps<'Scan'>) {
           <Camera style={StyleSheet.absoluteFill} device={device} isActive codeScanner={codeScanner} />
           <View style={styles.guide} pointerEvents="none"><View style={styles.frame} /></View>
           <View style={[styles.caption, { paddingBottom: 20 + insets.bottom }]}>
-            <Txt center color="#ffffff" accessibilityLiveRegion="polite">{wrong ? strings.join.notInvitation : strings.join.pointCamera}</Txt>
+            <Txt center color="#ffffff" accessibilityLiveRegion="polite">{forCadron ? (wrong ? strings.cadrons.errors['not-a-code'] : strings.cadrons.pointCamera) : wrong ? strings.join.notInvitation : strings.join.pointCamera}</Txt>
           </View>
         </View>
       )}

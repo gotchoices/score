@@ -19,6 +19,7 @@ These need no story of their own.
 | [09](../mobile/09-trusting-a-score.md) Trusting a score | Photos need the browser's camera permission. A computer without a camera can view photos but not add them. |
 | [12](../mobile/12-losing-the-connection.md) Losing the connection | The page must already be open, unless we make the web app work offline. Browsers may not reach other devices on the same Wi-Fi directly. |
 | [15](../mobile/15-profile-and-settings.md) Profile and settings | The same, but kept separately in each browser. |
+| [16](../mobile/16-adding-a-cadron.md) Adding a cadron | The code is pasted, not scanned. A page served over https says so when the cadron has no secure address. |
 
 ## When generating
 

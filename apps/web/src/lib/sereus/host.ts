@@ -4,6 +4,7 @@ import { webSockets } from '@libp2p/websockets';
 import { multiaddr } from '@multiformats/multiaddr';
 import { newId } from '@score/core';
 import { createLiveModel, type NodeHost, SCORE_SAPP_ID } from '@score/core/sereus';
+import { edgeNodeHost } from '@serfab/cadre-client/sereus';
 import { resolveStunServers } from '@serfab/cadre-core';
 import { createEdgeNode, DEFAULT_EDGE_NODE_NAMES, type EdgeNodeOptions } from '@serfab/cadre-core/edge-node';
 import { browserKeyStore, browserNodeLocalKv, browserTextStore } from './node-local';
@@ -47,6 +48,7 @@ let relays: string[] = [DEFAULT_RELAY];
 let starting: Promise<void> | null = null;
 
 const host: NodeHost = {
+  cadre: edgeNodeHost(edge),
   get node() { return edge.node; },
   start() {
     if (edge.node?.isRunning) return Promise.resolve();

@@ -14,6 +14,7 @@ import { DeviceRecords, type KnownStrand, type TextStore } from '../app/store.js
 import { buildInviteLink, type InviteLink } from '../protocol/invite-link.js';
 import { newId } from '../protocol/new-id.js';
 import { foundScoreStrand, getScoreSAppConfig, inviteToStrand, leaveMembership, promote, SCORE_SAPP_ID } from './index.js';
+import { cadronsOf } from './cadrons.js';
 import type { NodeHost } from './node-host.js';
 
 const TABLES = [
@@ -70,9 +71,18 @@ export function createLiveModel(host: NodeHost, store: TextStore, defaultRelay: 
     listeners.notify();
   }
 
+  /** Through a relay, or to any machine that isn't one, such as somebody's cadron. */
+  function isConnected(): boolean {
+    const node = host.node;
+    if (!node) return false;
+    if (node.getRelayReservationState().status === 'reserved') return true;
+    const relays = host.relays().map(address => address.split('/p2p/').at(-1));
+    return [node.getControlNode(), ...[...node.getStrands().values()].map(s => s.libp2pNode)]
+      .some(n => n?.getConnections().some(c => !relays.includes(c.remotePeer.toString())));
+  }
+
   function refreshStatus(change: Partial<ModelStatus> = {}): void {
-    const reservation = host.node?.getRelayReservationState().status;
-    const next: ModelStatus = { ...status, ...change, connected: reservation === 'reserved' };
+    const next: ModelStatus = { ...status, ...change, connected: isConnected() };
     if (next.node !== 'failed') delete next.error;
     if (JSON.stringify(next) === JSON.stringify(status)) return;
     status = next;
@@ -533,6 +543,8 @@ export function createLiveModel(host: NodeHost, store: TextStore, defaultRelay: 
       await records.set('hidden', { ...records.get('hidden'), [activityId]: [...playerIds] });
       listeners.notify();
     },
+
+    ...cadronsOf(host.cadre),
 
     relay: () => host.relays()[0] ?? defaultRelay,
     defaultRelay,

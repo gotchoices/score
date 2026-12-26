@@ -205,3 +205,17 @@ test('a photo marks the score, and opens from its details', async () => {
   await press('cell-Bob-1');
   await press('photo');
 });
+
+test('a cadron is added from its code once approved, and can be removed', async () => {
+  await open();
+  await act(async () => { app.root.findAll(n => n.props.navigation?.navigate).at(0)!.props.navigation.navigate('Cadrons'); });
+  await type('cadron-code', 'nonsense');
+  await press('check-cadron');
+  await sees(strings.cadrons.errors['not-a-code']);
+  await type('cadron-code', 'sereus-join:1.sample');
+  await press('check-cadron');
+  await sees('home.example.org');
+  await sees(strings.cadrons.added);
+  await press('remove-cadron');
+  await until(() => !texts().some(t => t.includes('home.example.org')));
+});

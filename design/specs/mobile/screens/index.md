@@ -15,6 +15,7 @@ Each screen is specified by its stories. A separate spec file is added only when
 | Score sheet | `Sheet` ([spec](sheet.md)) | 04, 05, 06, 08, 09, 10, 12 | built; photos are taken on `Photo` |
 | Players | `Players` | 06, 07 | built |
 | Settings | `Settings` | 15 | built |
+| Cadrons | `Cadrons`, `Scan` | 16 | built |
 | Feedback topics and answers | | 13, 14 | not started |
 
 Sample states for screenshots and tests come from `packages/core/src/local/samples.ts`, not from Appeus mock files. See [project.md](../../project.md).

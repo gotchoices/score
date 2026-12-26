@@ -4,7 +4,7 @@ import type { ScoreModel } from '../app/score-model.js';
 import { scoreKey } from '../app/score-model.js';
 import { memoryStore } from '../app/store.js';
 import { parseInviteLink } from '../protocol/invite-link.js';
-import { startParty, startRelay, until } from '../testing/node-party.js';
+import { hostOf, startParty, startRelay, until } from '../testing/node-party.js';
 import { createLiveModel } from './index.js';
 
 /** The app's model as two people use it, each with a node that is already running. */
@@ -20,19 +20,7 @@ describe('the live model', () => {
   const modelFor = async (name: string): Promise<ScoreModel> => {
     const node = await startParty(name, relay.addr, 'offline');
     nodes.push(node);
-    const model = createLiveModel({
-      node,
-      start: async () => undefined,
-      on: (event, handler) => {
-        const target = node as unknown as Record<'on' | 'off', (e: string, h: unknown) => void>;
-        target.on(event, handler);
-        return () => target.off(event, handler);
-      },
-      onRestarted: () => () => undefined,
-      relays: () => [relay.addr],
-      setRelays: async () => undefined,
-      checkRelay: async () => undefined,
-    }, memoryStore(), relay.addr);
+    const model = createLiveModel(hostOf(node, relay.addr), memoryStore(), relay.addr);
     await model.start();
     await model.setProfileName(name);
     return model;

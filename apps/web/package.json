@@ -36,6 +36,7 @@
     "@quereus/quereus": "^6.4.0",
     "@score/core": "link:../../packages/core",
     "@score/resources": "link:../../packages/resources",
+    "@serfab/cadre-client": "^3.0.2",
     "@serfab/cadre-core": "^3.0.2",
     "buffer": "^6.0.3",
     "qrcode": "^1.5.4",

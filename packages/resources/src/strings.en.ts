@@ -151,5 +151,22 @@ export const strings = {
     privacy: 'What others can see', privacyBody: 'Your name and scores on a strand are copied to every member’s device. Removing someone stops new information reaching them, but not what they already have.',
     connected: 'Connected', notConnected: 'Not connected',
   },
+  cadrons: {
+    title: 'Your cadrons',
+    about: 'A cadron is one of your own machines on Sereus. This device is one. If you add one that is always on, it looks after your strands: people can join, and scores reach everyone, while this device is asleep.',
+    thisDevice: 'This device', none: 'You have no other cadrons.', noHost: 'No address yet', connected: 'Connected', notConnected: 'Not connected now', alwaysOn: 'Always on',
+    how: 'The machine shows a code to scan or copy when it is ready to be added. It starts with “sereus-join:”.',
+    scan: 'Scan its code', paste: 'Or paste its code', check: 'Continue', pointCamera: 'Point the camera at the code the machine shows.',
+    approve: 'Add this cadron?', approveBody: (host: string, id: string) => `${host}\nIts id ends in ${id}.\n\nIt will receive a copy of every strand you are in. Add it only if it is yours, or belongs to someone you trust with them.`,
+    homeOnly: 'It can only be reached from its own network, so it won’t help people who are elsewhere.',
+    notSecure: 'It has no secure address, so web pages can’t connect to it.',
+    add: 'Add', adding: 'Adding it. This can take a minute or two…', added: 'Added. It is now fetching your strands.',
+    remove: 'Remove', removeBody: 'It will receive nothing new from your strands, and invitations that relied on it may stop working. What it already has is not erased, and your strands stay on this device.',
+    errors: {
+      'not-a-code': 'That isn’t a cadron’s code.', 'already-added': 'That machine is already one of your cadrons.',
+      unreachable: 'That machine didn’t answer. Nothing was changed.', refused: 'That machine refused. Its code may have been used already, so ask it for a new one.',
+      failed: 'That didn’t work. Try again.',
+    },
+  },
 };
 export type Strings = typeof strings;

@@ -2,6 +2,7 @@ import { multiaddr } from '@multiformats/multiaddr';
 import { LevelDB, LevelDBWriteBatch } from '@optimystic/rn-leveldb';
 import { newId } from '@score/core';
 import { type NodeHost, SCORE_SAPP_ID } from '@score/core/sereus';
+import { edgeNodeHost } from '@serfab/cadre-client/sereus';
 import { createBackgroundRunner, phoneNodeLifecycle } from '@serfab/cadre-rn/lifecycle';
 import { buildNoiseCrypto, DEFAULT_NOISE_CRYPTO_MODE } from '@serfab/cadre-rn/noise-crypto';
 import { createPhoneNode, type PhoneNodeOptions } from '@serfab/cadre-rn/phone-node';
@@ -42,6 +43,7 @@ let relays: string[] = [DEFAULT_RELAY];
 let starting: Promise<void> | null = null;
 
 export const phoneHost: NodeHost = {
+  cadre: edgeNodeHost(phone),
   get node() { return phone.node; },
   start() {
     if (phone.node?.isRunning) return Promise.resolve();

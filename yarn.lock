@@ -1250,6 +1250,7 @@ __metadata:
     "@optimystic/db-p2p-storage-fs": "npm:1.35.0"
     "@optimystic/quereus-plugin-crypto": "npm:1.35.0"
     "@quereus/quereus": "npm:6.4.0"
+    "@serfab/cadre-client": "npm:3.0.2"
     "@serfab/cadre-core": "npm:3.0.2"
     "@types/node": "npm:^24.0.0"
     libp2p: "npm:3.3.11"
@@ -1259,6 +1260,7 @@ __metadata:
   peerDependencies:
     "@optimystic/quereus-plugin-crypto": ^1.35.0
     "@quereus/quereus": ^6.4.0
+    "@serfab/cadre-client": ^3.0.2
     "@serfab/cadre-core": ^3.0.2
   languageName: unknown
   linkType: soft
@@ -1270,6 +1272,19 @@ __metadata:
     typescript: "npm:^5.9.3"
   languageName: unknown
   linkType: soft
+
+"@serfab/cadre-client@npm:3.0.2":
+  version: 3.0.2
+  resolution: "@serfab/cadre-client@npm:3.0.2"
+  dependencies:
+    "@multiformats/multiaddr": "npm:^13.0.3"
+    "@serfab/cadre-notifier": "npm:^3.0.2"
+    uint8arrays: "npm:^6.1.1"
+  peerDependencies:
+    "@serfab/cadre-core": ^3.0.2
+  checksum: 10c0/704b0fa8ef6bb2b869677f93725482a43153f7de075e3f414feee176fe9492e90bd59f7779d80f53aee130d86d2d1e144746e9549c584ef463daa2fb4cbe8d7a
+  languageName: node
+  linkType: hard
 
 "@serfab/cadre-core@npm:3.0.2":
   version: 3.0.2
@@ -1299,6 +1314,36 @@ __metadata:
     libp2p: "npm:^3.6.0"
     uint8arrays: "npm:^6.1.1"
   checksum: 10c0/b9a9aa41fcfdf410a90182dea63066faff49254b970eb7a9a20c42f0db4b5d14f39fc298173d6e86eae0f326d6e3df178f7ab266d989ce187b6507dc5a0be4f0
+  languageName: node
+  linkType: hard
+
+"@serfab/cadre-notifier@npm:^3.0.2":
+  version: 3.0.2
+  resolution: "@serfab/cadre-notifier@npm:3.0.2"
+  dependencies:
+    "@noble/hashes": "npm:^2.0.0"
+    "@serfab/cadre-task": "npm:^3.0.2"
+  peerDependencies:
+    "@serfab/cadre-core": ^3.0.2
+  peerDependenciesMeta:
+    "@serfab/cadre-core":
+      optional: true
+  checksum: 10c0/25864f37fcc6a95fad0064a1c748ca69f8f668d926e7f4edd9120f6a7d6d1db4f14d7bd8f9447f5e6ce3eb51c83eb53fc5c3f1f5b20f21cbf6582e88502086fd
+  languageName: node
+  linkType: hard
+
+"@serfab/cadre-task@npm:^3.0.2":
+  version: 3.0.2
+  resolution: "@serfab/cadre-task@npm:3.0.2"
+  dependencies:
+    "@noble/hashes": "npm:^2.0.0"
+  peerDependencies:
+    "@quereus/quereus": ^6.3.0
+    "@serfab/cadre-core": ^3.0.2
+  peerDependenciesMeta:
+    "@quereus/quereus":
+      optional: true
+  checksum: 10c0/cc34bc04a11e133325f4618d46bbbd34b0f30224c8e8fd790d0ff31b5c119f9f2bfb82c1081e221d5d9e03b987fb422ab446754a02d2d8cea24d377022dc6a61
   languageName: node
   linkType: hard
 

@@ -43,6 +43,7 @@
     "@optimystic/db-p2p-storage-fs": "1.35.0",
     "@optimystic/quereus-plugin-crypto": "1.35.0",
     "@quereus/quereus": "6.4.0",
+    "@serfab/cadre-client": "3.0.2",
     "@serfab/cadre-core": "3.0.2",
     "@types/node": "^24.0.0",
     "libp2p": "3.3.11",
@@ -53,6 +54,7 @@
   "peerDependencies": {
     "@optimystic/quereus-plugin-crypto": "^1.35.0",
     "@quereus/quereus": "^6.4.0",
+    "@serfab/cadre-client": "^3.0.2",
     "@serfab/cadre-core": "^3.0.2"
   }
 }

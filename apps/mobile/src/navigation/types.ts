@@ -5,7 +5,8 @@ export type Routes = {
   Strands: undefined;
   NewStrand: undefined;
   Join: { link?: string } | undefined;
-  Scan: undefined;
+  /** For an invitation, or else for a cadron's code. */
+  Scan: { cadron: true } | undefined;
   Strand: { strandId: string };
   Invite: { strandId: string };
   Members: { strandId: string };
@@ -15,5 +16,6 @@ export type Routes = {
   Sheet: { strandId: string; activityId: string };
   Players: { strandId: string; activityId: string };
   Settings: undefined;
+  Cadrons: { code?: string } | undefined;
 };
 export type ScreenProps<R extends keyof Routes> = NativeStackScreenProps<Routes, R>;

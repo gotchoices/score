@@ -3544,7 +3544,7 @@ __metadata:
   languageName: node
   linkType: soft
 
-"@serfab/cadre-client@npm:^3.0.2":
+"@serfab/cadre-client@npm:3.0.2":
   version: 3.0.2
   resolution: "@serfab/cadre-client@npm:3.0.2"
   dependencies:
@@ -8571,6 +8571,7 @@ __metadata:
     "@react-navigation/native-stack": "npm:^7.6.2"
     "@score/core": "link:../../packages/core"
     "@score/resources": "link:../../packages/resources"
+    "@serfab/cadre-client": "npm:3.0.2"
     "@serfab/cadre-core": "npm:3.0.2"
     "@serfab/cadre-rn": "npm:3.0.2"
     "@types/jest": "npm:^29.5.13"

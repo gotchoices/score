@@ -78,3 +78,15 @@ test('a large game scrolls inside the sheet, on a phone-sized screen too', async
   await shot(page, 'phone');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
+
+test('a cadron is added from its code once approved', async ({ page }) => {
+  await page.goto('?sample=newGame#/settings/cadrons');
+  await page.getByRole('textbox').fill('nonsense');
+  await page.locator('form button').click();
+  await expect(page.locator('.banner.warning')).toBeVisible();
+  await page.getByRole('textbox').fill('sereus-join:1.sample');
+  await page.locator('form button').click();
+  await page.locator('dialog .button.primary').click();
+  await expect(page.locator('.card', { hasText: 'home.example.org' })).toBeVisible();
+  await shot(page, 'cadrons');
+});

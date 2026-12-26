@@ -5,6 +5,7 @@ import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import React, { useEffect } from 'react';
 import { Linking, useColorScheme } from 'react-native';
 import { useModel } from '../model';
+import { Cadrons } from '../screens/Cadrons';
 import { Invite } from '../screens/Invite';
 import { Join } from '../screens/Join';
 import { Members } from '../screens/Members';
@@ -64,6 +65,7 @@ export function Navigation({ initialLink }: { initialLink: string | null }) {
         <Stack.Screen name="Photo" component={Photo} options={{ title: strings.photo.title }} />
         <Stack.Screen name="Players" component={Players} options={{ title: strings.players.title }} />
         <Stack.Screen name="Settings" component={Settings} options={{ title: strings.settings.title }} />
+        <Stack.Screen name="Cadrons" component={Cadrons} options={{ title: strings.cadrons.title }} />
       </Stack.Navigator>
     </NavigationContainer>
   );

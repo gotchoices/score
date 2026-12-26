@@ -3,7 +3,7 @@ const strand = (id: string): string => `#/s/${encodeURIComponent(id)}`;
 const game = (id: string, activityId: string): string => `${strand(id)}/game/${encodeURIComponent(activityId)}`;
 
 export const paths = {
-  home: '#/', newStrand: '#/new', join: '#/join', settings: '#/settings',
+  home: '#/', newStrand: '#/new', join: '#/join', settings: '#/settings', cadrons: '#/settings/cadrons',
   strand, invite: (id: string) => `${strand(id)}/invite`, members: (id: string) => `${strand(id)}/members`,
   newGame: (id: string) => `${strand(id)}/game/new`, game,
   editGame: (id: string, activityId: string) => `${game(id, activityId)}/edit`,

@@ -6,6 +6,7 @@ import { identify } from '@libp2p/identify';
 import { webSockets } from '@libp2p/websockets';
 import { memoryNodeStorage, type OpenNodeStorage } from '@optimystic/db-p2p';
 import { FileKVStore } from '@optimystic/db-p2p-storage-fs';
+import type { NodeHost } from '../sereus/node-host.js';
 import { CadreNode, InMemoryKeyStore } from '@serfab/cadre-core';
 import { runOwnerGenesis } from '@serfab/cadre-core/edge-node';
 import { createLibp2p } from 'libp2p';
@@ -62,6 +63,7 @@ export async function startParty(
       listenAddrs: [],
       relayAddrs: relayAddr ? [relayAddr] : [],
       requireRelay: false,
+      ...(process.env['COHORT_MS'] ? { cohortQueryTimeoutMs: Number(process.env['COHORT_MS']) } : {}),
       connectionGater: { denyDialMultiaddr: () => false },
     },
     hibernation: { enabled: false },
@@ -81,6 +83,35 @@ export async function startParty(
   if (genesis !== 'enrolled') throw new Error(`${tag}: owner genesis did not enrol (${String(genesis)})`);
   if (relayAddr) await until(() => node.getMultiaddrs().length > 0, `${tag} to be reachable`);
   return node;
+}
+
+/** What an app supplies to the model, over a node that is already running. */
+export function hostOf(node: CadreNode, relayAddr: string | null): NodeHost {
+  const on: NodeHost['on'] = (event, handler) => {
+    const target = node as unknown as Record<'on' | 'off', (e: string, h: unknown) => void>;
+    target.on(event, handler);
+    return () => target.off(event, handler);
+  };
+  const relays = relayAddr ? [relayAddr] : [];
+  return {
+    node, on,
+    cadre: {
+      node: {
+        node, on,
+        getRelayAddrs: async () => relays,
+        applyRelays: async () => undefined,
+        partyId: () => null,
+        ownerEnrolled: () => true,
+        relayStatus: () => node.getRelayReservationState().status,
+        onReachabilityChange: () => () => undefined,
+      },
+    },
+    start: async () => undefined,
+    onRestarted: () => () => undefined,
+    relays: () => relays,
+    setRelays: async () => undefined,
+    checkRelay: async () => undefined,
+  };
 }
 
 /** Polls until `check` holds, and returns how long that took in ms. */
