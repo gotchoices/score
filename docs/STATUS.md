@@ -1,6 +1,6 @@
 # Status
 
-**Stage 2 is under way. The two apps are bare scaffolds. Next: stories, then the core.**
+**Stage 2 is under way. The two apps are bare scaffolds, and the stories are drafted for review. Next: the core.**
 
 ## Stages
 
@@ -19,7 +19,7 @@ Each stage ends with something that works. Releases can be cut after any stage f
 - [x] Trace the logo to SVG and make the app icons
 - [x] Add the `mobile` and `web` targets
 - [ ] Add the MIT license file, and the Yarn workspace with `packages/core`
-- [ ] Write stories for joining and regular scoring
+- [ ] Stories: drafted for [mobile](../design/stories/mobile/index.md) and [web](../design/stories/web/index.md), awaiting review
 
 ### 3. Core
 - [ ] Sheet and standings calculations, with tests
@@ -71,7 +71,7 @@ Not yet reported or fixed.
 
 ## Open questions
 
-None of these blocks setup.
+None of these blocks setup. Each story also lists its own under "Open", with a suggested answer where there is one.
 
 - Who runs the default relay, and can it carry classroom traffic?
 
