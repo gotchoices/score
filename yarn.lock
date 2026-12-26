@@ -1263,6 +1263,14 @@ __metadata:
   languageName: unknown
   linkType: soft
 
+"@score/resources@workspace:packages/resources":
+  version: 0.0.0-use.local
+  resolution: "@score/resources@workspace:packages/resources"
+  dependencies:
+    typescript: "npm:^5.9.3"
+  languageName: unknown
+  linkType: soft
+
 "@serfab/cadre-core@npm:3.0.2":
   version: 3.0.2
   resolution: "@serfab/cadre-core@npm:3.0.2"

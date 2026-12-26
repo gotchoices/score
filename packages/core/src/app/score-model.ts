@@ -54,6 +54,8 @@ export const scoreKey = (activityId: string, playerId: string, round: number): s
  * games; screens can't tell which they have.
  */
 export interface ScoreModel {
+  /** Reads what this device remembers: the profile and the list of strands. Call it before drawing anything. */
+  load(): Promise<void>;
   /** Starts Sereus and opens every strand. Safe to call again after a failure. */
   start(): Promise<void>;
   /** Called when the status, the list of strands or what is unsent changes. */

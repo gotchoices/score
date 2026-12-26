@@ -5,8 +5,9 @@ import type { RegularActivity } from '../model/types.js';
 import { signRow, type Signer } from '../protocol/sign.js';
 import { type ColumnValue, type SignedTable } from '../protocol/signed-fields.js';
 import { createLocalDatabase } from './database.js';
+import * as samples from './samples.js';
 
-export * as samples from './samples.js';
+export { samples };
 export { createLocalDatabase } from './database.js';
 
 export function makeSigner(): Signer {

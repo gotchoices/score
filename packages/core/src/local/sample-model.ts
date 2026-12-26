@@ -46,6 +46,7 @@ export async function createSampleModel(options: SampleOptions = {}): Promise<Sc
 
   const only = async (error: string) => fail('failed', error);
   return {
+    load: async () => undefined,
     start: async () => undefined,
     subscribe: listener => listeners.add(listener),
     status: () => ({ node: 'running', connected }),

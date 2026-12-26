@@ -307,6 +307,7 @@ export function createLiveModel(host: NodeHost, store: TextStore, defaultRelay: 
   let starting: Promise<void> | null = null;
 
   const model: ScoreModel = {
+    load,
     start() {
       starting ??= (async () => {
         await load();

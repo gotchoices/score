@@ -5,11 +5,12 @@
   "description": "Sereus Score. Workspace root for the shared packages. The apps are not members: each has its own lockfile (docs/Architecture.md).",
   "packageManager": "yarn@4.3.1",
   "workspaces": [
-    "packages/core"
+    "packages/core",
+    "packages/resources"
   ],
   "scripts": {
-    "build": "yarn workspace @score/core build",
-    "typecheck": "yarn workspace @score/core typecheck",
+    "build": "yarn workspace @score/resources build && yarn workspace @score/core build",
+    "typecheck": "yarn workspace @score/resources typecheck && yarn workspace @score/core typecheck",
     "test": "yarn workspace @score/core test",
     "test:live": "yarn workspace @score/core test:live"
   },
