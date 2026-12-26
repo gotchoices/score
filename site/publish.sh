@@ -38,9 +38,8 @@ ROOT_DIR="$(cd "$(dirname "$0")" && pwd)"
 # ── 1. Page content → sereus.org/score ──────────────────────────────────────
 # --delete is safe here: it only ever affects score's own directory.  Exclude
 # .well-known (handled separately by merge below), the scripts, README, and the
-# APK (there is none yet; when there is, it will be published separately into the
-# same dir).  If the web app is ever deployed under /score/, exclude it here too,
-# or --delete will remove it.
+# APK and web app, which are published separately into the same dir (the APK by
+# apps/mobile/publish).
 echo "Publishing page content to ${REMOTE}:${DEST_SITE} ..."
 ssh "$REMOTE" "mkdir -p '$DEST_SITE'"
 PAGE_EXCLUDES=(
@@ -48,7 +47,9 @@ PAGE_EXCLUDES=(
   "--exclude" "publish.sh"
   "--exclude" "server.sh"
   "--exclude" "README.md"
-  "--exclude" "score.apk"
+  "--exclude" "/score.apk"
+  "--exclude" "/score.apk.new"
+  "--exclude" "/app/"
 )
 if command -v rsync >/dev/null 2>&1; then
   rsync -avz --delete "${PAGE_EXCLUDES[@]}" "$ROOT_DIR/" "$REMOTE:$DEST_SITE/"

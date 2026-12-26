@@ -2,7 +2,7 @@
 
 The public site for Sereus Score, to be served at **https://sereus.org/score/**. It is a folder on the existing `sereus.org` host, like Chat's and Taleus's. It has three jobs:
 
-1. **Explain** what Score is. The app is in development, so nothing is offered for download.
+1. **Explain** what Score is. It offers an early Android test build, `score.apk`, which [`apps/mobile/publish`](../apps/mobile/README.md#release) uploads.
 2. **Handle invitation links** that the phone did not hand to the app (`/score/invite#<invitation>`).
 3. **Contribute Score's deep-link entries**, so that an invitation link can open the installed app directly.
 
@@ -25,8 +25,7 @@ There are no relay pages. The landing page links to [Chat's](https://sereus.org/
 | What | Where | Until then |
 |------|-------|-----------|
 | Custom URL scheme | `APP_SCHEME` in `invite/index.html` | "Open the app" says "Coming soon" |
-| Download page or store listing | `GET_APP_URL` in `invite/index.html` | "Get the app" says "Coming soon" |
-| Web app address | `WEB_APP_URL` in `invite/index.html` | "Join in the browser" says "Coming soon" |
+| Web app, to go at `/score/app/` | `WEB_APP_URL` in `invite/index.html`, and the link in `index.html` | Both links say "Coming soon" |
 | **Android release signing fingerprint** | `sha256_cert_fingerprints` in `.well-known/assetlinks.json` | Only builds signed with the debug key can verify |
 | Score's App ID registered with Apple | Apple Developer account | Not confirmed. The entry uses the Sereus Team ID that Chat and Taleus use |
 | App-side link handling | `../apps/mobile` | Links always open the page |
@@ -36,7 +35,7 @@ Notes on these:
 - **Debug fingerprint.** The one fingerprint listed is that of the standard React Native `debug.keystore`, which Score, Chat and Health all have in their repos. That key is public. Remove it when the release fingerprint goes in, unless debug builds still need to open links.
 - **Release fingerprint.** Get it with `keytool -list -v -keystore <release.keystore> -alias <alias> | grep 'SHA256:'`, or from Play Console if Google signs the app.
 - **App-side link handling.** Android needs an `autoVerify` intent filter for `https://sereus.org`, and iOS needs the Associated Domains capability with `applinks:sereus.org`. Handle both `/score/invite` and `/score/invite/`. Chat's Android filter covers only the form with the slash.
-- **Web app address.** If the web app goes under `/score/`, add its folder to the excludes in `publish.sh`. Otherwise the next publish deletes it.
+- **Web app address.** `publish.sh` leaves `/score/app/` alone, so the web app can be published there separately.
 
 ## The invitation page
 
@@ -45,7 +44,7 @@ The invitation follows the `#`, so browsers never send it to the server and it s
 - It never puts the invitation in a request, a query string, or the visible page.
 - It treats the invitation as opaque. Manager invitations have an extra key and work the same way.
 - **Open the app** passes it to the app as `<scheme>://invite/<invitation>`, percent-encoded once. On Android this is a Chrome `intent://` URL, because browsers there drop custom-scheme links.
-- **Get the app** opens in a new tab, so the invitation is still in the first one. The fragment is added only if the address is on this site, since a store's page could read it. Don't use Google Play's `referrer` parameter for it, because that is sent to Google.
+- **Get the app** opens the landing page's download section in a new tab, so the invitation is still in the first one. The invitation is not passed on. Don't use Google Play's `referrer` parameter for it, because that is sent to Google.
 - **Join in the browser** adds the same fragment to the web app's address.
 
 `/score/invite` redirects to `/score/invite/`, as the web server does for any folder. Browsers keep the fragment across the redirect. No rewrite rules are needed.
@@ -74,4 +73,4 @@ Open `/score/invite#DEMO` to see the invitation page. To try a choice that is no
 
 Name the user. Without one, the script uses your local login name, not `root`.
 
-This needs ssh access, `rsync` here, and `python3` on the server. It replaces everything in `sereus.org/score` except `score.apk`, a name reserved for a later download.
+This needs ssh access, `rsync` here, and `python3` on the server. It replaces everything in `sereus.org/score` except `score.apk` and `app/`, which are published separately.

@@ -20,12 +20,30 @@
   </header>
 
   <main>
-    <section class="invite-card" id="status">
-      <h2>In development</h2>
+    <section class="invite-card" id="download">
+      <h2>Get Score</h2>
       <p>
-        Score can't be used or downloaded yet. It is planned for Android, iOS and the
-        web. This page describes what we are building.
+        Score is in development. You can try an early test build on Android, but it
+        does not do everything described on this page yet.
       </p>
+      <ul class="choices">
+        <li>
+          <a class="btn-primary" href="/score/score.apk" download>Download for Android (APK)</a>
+          <p class="note">
+            Android may ask you to allow your browser to install apps. The test build
+            does not update itself, so come back here for newer ones.
+          </p>
+        </li>
+        <li id="web-app">
+          <!-- When the web app is published at /score/app/: replace this link with
+               <a class="btn-secondary" href="/score/app/">Open in the browser</a>
+               and set WEB_APP_URL in invite/index.html. -->
+          <a class="btn-secondary" role="link" aria-disabled="true">Open in the browser
+            <span class="soon">Coming soon</span></a>
+          <p class="note">Nothing to install, on a phone, tablet or computer.</p>
+        </li>
+      </ul>
+      <p class="note">An iPhone app is planned.</p>
     </section>
 
     <section class="how">

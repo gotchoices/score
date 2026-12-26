@@ -85,7 +85,7 @@
       // The app's custom URL scheme, without "://".
       var APP_SCHEME = '';
       // Where to get the app: a store listing, a download, or a page of ours.
-      var GET_APP_URL = '';
+      var GET_APP_URL = '/score/#download';
       // The web app's https address, without a fragment.
       var WEB_APP_URL = '';
       // ── Decided. ──
@@ -110,11 +110,8 @@
 
         if (GET_APP_URL) {
           // Opens in a new tab, so this page and its invitation are still here
-          // afterwards. The fragment is added only to a page on this site: scripts on
-          // a store's page could read it. Never use a store's "referrer" parameter
-          // to carry it, because that is sent to the store.
+          // afterwards. The invitation is not passed on: a store's page could read it.
           var get = new URL(GET_APP_URL, location.href);
-          if (!missing && get.origin === location.origin) get.hash = invitation;
           activate('get-app', get.href, true);
         }
         if (missing) return;
