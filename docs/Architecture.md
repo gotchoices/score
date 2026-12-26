@@ -69,7 +69,7 @@ NativeScript with Svelte was the first choice for mobile. Sereus's NativeScript 
 | Area | Covers |
 |---|---|
 | `strands` | List, create, rename, leave, connection state |
-| `invitations` | Create, show, inspect, accept, expiry |
+| `invitations` | Create for members or an owner, show, inspect, accept, confirm owner claims |
 | `members` | List, remove, make owner |
 | `players` | Register self, edit name and picture, add stand-ins |
 | `activities` | Create, edit, finish, reopen, remove, restore |

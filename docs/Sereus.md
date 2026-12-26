@@ -16,6 +16,7 @@ Testing and improving Sereus is one of Score's goals. This document lists what S
 |---|---|
 | Phones and browser tabs can't accept connections | A relay is needed, even for a table of friends |
 | The inviter must be reachable while others join | The creator keeps the app open, or has an always-on machine |
+| Joining can't also make someone a manager | Owner invitations finish in a second step |
 | Only the founding party can make a shareable invitation | Other owners can't show the QR code |
 | An invitation can't be cancelled early | Use short expiry times |
 | Invitations are sized for links, not QR codes | The code may be hard to scan |
@@ -53,3 +54,4 @@ Candidates to raise with the Sereus project. None has been filed.
 5. **A compact invitation for QR codes.**
 6. **NativeScript support** for direct connections, secure key storage and iOS.
 7. **Safari and Firefox testing.**
+8. **Invitations that make the newcomer a manager.** Score needs a claim table and a second step, which waits until an owner's app is open.

@@ -1,6 +1,6 @@
 # Schema
 
-This explains the draft in [schema.qsql](schema.qsql). When Appeus is set up, that file moves to `design/specs/domain/` and stays the only copy.
+This explains the draft in [schema.qsql](../design/specs/domain/schema.qsql).
 
 ## Tables
 
@@ -8,7 +8,9 @@ This explains the draft in [schema.qsql](schema.qsql). When Appeus is set up, th
 |---|---|---|---|
 | `StrandInfo` | The strand's name | An owner | Updated |
 | `Player` | Each member or stand-in | The keeper | Updated |
-| `Activity` | Each game or feedback session | Its creator | Updated |
+| `OwnerInvite` | Each owner invitation | An owner | Insert, or withdraw if unused |
+| `OwnerClaim` | The member who used one | That member | Insert-only |
+| `Activity` | Each game or feedback session | Its creator, an owner | Updated |
 | `ActivityRemoval` | A member's removal of an activity | That member | Updated |
 | `ActivityEvent` | Each finish or reopen | Any member | Insert-only |
 | `PlayerSuspension` | A player sitting out an activity | The keeper | Updated |
@@ -43,6 +45,16 @@ Taleus protects its chits the same way. Three details matter:
 - **Table names are signed too,** so a signature for one kind of row can't be used on another.
 - **Revisions are signed and must rise by one,** so an old signed row can't be put back.
 - **A member's own player uses the member's key as its id.** Each member can therefore have only one, and nobody can take another's.
+
+## Owner invitations
+
+Sereus admits a newcomer as a member only. Making them an owner is a separate step, signed by an existing owner. Score joins the two:
+
+1. The creator's app makes a one-time key pair and records the public half in `OwnerInvite`. The private half goes in the link, beside the Sereus invitation.
+2. After joining, the newcomer's app adds an `OwnerClaim`: "this member used this invitation", signed with the key from the link.
+3. The next owner's app to see the claim checks the expiry and promotes the member through Sereus.
+
+The claim's primary key is the invitation, so the first person to use it wins. The claim by itself gives no rights: `Strand.Manager` remains the only record of who is an owner.
 
 ## Scores and history
 
@@ -102,10 +114,11 @@ An answer's `Value` is a whole number: 0 or 1 for yes/no and raised hand, and a 
 
 ## What has been checked
 
-The draft was loaded into a local Quereus database with stand-in `Strand` tables. All 52 attempts gave the intended result. They covered:
+The draft was loaded into a local Quereus database with stand-in `Strand` tables. All 63 attempts gave the intended result. They covered:
 
 - scoring, editing and verifying as the wrong person, and as a non-member
 - adding players under another member's key
+- creating activities without being an owner, and using an owner invitation twice or without its key
 - reusing revisions and overwriting scores
 - both kinds of answer, and changing a one-time answer
 - deleting an activity before and after everyone had removed it

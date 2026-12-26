@@ -16,7 +16,7 @@ This document describes what Score does and why. How it is built is in [Architec
 |---|---|
 | **Strand** | A group and its shared data, such as "Friends Rummy Group" |
 | **Member** | A person who has joined the strand with their own device |
-| **Owner** | A member who can admit and remove others. The creator is the first owner. Sereus calls this a manager. |
+| **Owner** | A member who can create activities, and admit and remove others. The creator is the first owner. Sereus calls this a manager. |
 | **Player** | Anyone who can have a score: a member, or a stand-in |
 | **Stand-in** | A player without a device, added and scored by a member |
 | **Keeper** | The member who enters a player's scores. You are your own keeper. |
@@ -30,17 +30,28 @@ This document describes what Score does and why. How it is built is in [Architec
 
 - Anyone can create a strand and name it. The creator becomes its owner.
 - Strands are **closed**: Sereus records who the members are. Ownership of scores depends on that record, so open strands are not offered.
-- The creator shares one invitation, as a QR code or a link, that any number of people can use. It expires after a few hours by default, and the creator can make a new one at any time.
+- The creator shares an invitation as a QR code or a link. There are two kinds ([below](#two-kinds-of-invitation)). Either expires after a few hours by default, and the creator can make a new one at any time.
 - The link leads to a page at `sereus.org/score` that offers to open or download the app, or to join in the browser. The web app works on phones, tablets and computers.
 - While the connection is being made, the newcomer sets a name and, optionally, a picture. A default profile fills these in for later strands and can be changed for any one strand.
 
 A person who joins on a second, unrelated device or after clearing their browser is a new member. The app does not try to merge them with their earlier self.
 
+### Two kinds of invitation
+
+| | Member invitation | Owner invitation |
+|---|---|---|
+| For | Any number of people | One person |
+| They can | Score, verify and answer | Also create activities and manage members |
+| Default choice | Yes | No |
+
+This gives the creator control over who sets things up. A teacher hands out member invitations; a group of friends might make everyone an owner.
+
+An owner invitation works for one person because an owner can remove anyone, so a stray copy would be risky. The newcomer joins as a member at once and becomes an owner a moment later, when an owner's app is open to confirm it automatically. Until then the app shows "Waiting to become an owner".
+
 ### Owners
 
-- An owner can remove a member and can make another member an owner.
-- Becoming an owner is always a deliberate act on one person. Invitees are never made owners automatically.
-- Owners are equal: any owner can remove any other, including the creator. The app says so before promoting someone.
+- An owner can create activities, remove a member, and make an existing member an owner.
+- Owners are equal: any owner can remove any other, including the creator. The app says so before promoting someone or sharing an owner invitation.
 - For now, only the creator's devices can produce a shareable invitation, a Sereus limit that the app states plainly.
 
 ### Staying connected
@@ -52,7 +63,7 @@ A person who joins on a second, unrelated device or after clearing their browser
 
 ## Activities
 
-Any member can create an activity by choosing a type and a name. Everyone on the strand sees it and is assumed to be taking part. If only some of the group is present, the natural choice is a new strand for those people.
+Any owner can create an activity by choosing a type and a name. Everyone on the strand sees it and is assumed to be taking part. If only some of the group is present, the natural choice is a new strand for those people.
 
 - **Finishing:** any member can mark an activity finished or reopen it. Both are recorded with a name. The app stops offering score entry on a finished activity.
 - **Removing:** removing an activity hides it from your own list, and you can bring it back. When every current member has removed it, its data and photos are deleted for good. The last person is warned before that happens. People who have left the strand don't count.
@@ -146,7 +157,7 @@ Each topic also has these settings:
 - **Fade.** On a continuous topic, answers can stop counting after a while. The default is 5 minutes for a two-ended scale and no fade for the rest.
 - **When totals are shown.** To everyone at once, or to each person after they answer.
 
-The creator can reword, reorder, open and close topics.
+The creator can reword, reorder, open and close topics. Only the student can lower their own raised hand.
 
 ### Anonymous answers
 
@@ -163,7 +174,8 @@ An anonymous answer is stored without a name, a member key, or anything else in 
 
 | Enforced by the database | Enforced by the app only |
 |---|---|
-| Only a keeper enters, edits, suspends or adds proof | No score entry after an activity is finished |
+| Only an owner creates an activity | No score entry after an activity is finished |
+| Only a keeper enters, edits, suspends or adds proof | Owner invitations expire on time |
 | Nobody verifies a score they entered | Nobody gets more than one round ahead of the sheet |
 | Edits can't replace or erase earlier versions | Photos are taken live |
 | Only the creator changes an activity or its topics | When totals are revealed |
@@ -174,8 +186,9 @@ One rule decided the split: the database protects who wrote what, and the app ha
 
 ## Look and language
 
+- **Words:** the app gently teaches Sereus terms. It says "strand", with a short explanation where a newcomer first meets it.
 - **Base color:** burnt orange, `#C2410C`, distinct from the other Sereus apps. It is close to the red used for errors, so errors and missing scores must never rely on color alone.
-- **Logo:** proposed as a raised hand holding a blank score paddle, in the same foreground/background style as Chat and Taleus.
+- **Logo:** a hand holding up a "10" score paddle, cut out of a pentagon, in the same foreground/background style as Chat and Taleus. See [images/](images/README.md).
 - **Language:** English at first, with all text kept in string files.
 - **Accessibility:** score entry must work with large text and screen readers, and be quick to use one-handed.
 

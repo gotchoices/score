@@ -1,8 +1,7 @@
 -- Sereus Score: sApp schema, DRAFT 1.
 --
 -- The items Sereus wraps in `declare schema App { ... }` on every score strand. The reasoning is in
--- Schema.md. When Appeus is initialized this file moves to design/specs/domain/, which becomes its
--- one home.
+-- docs/Schema.md. This is the only copy: packages/core generates its TypeScript module from it.
 --
 -- Conventions
 --   * Score strands are closed, so Strand.Member lists the parties. A member's Key is its identity.
@@ -57,6 +56,44 @@ table Player (
     )
 ) with tags ("optimystic.network_watch" = true);
 
+-- An invitation to become an owner. The link carries an ordinary Sereus invitation plus the private
+-- half of this key. Sereus cannot seat an owner while admitting a member, so the newcomer files an
+-- OwnerClaim and an existing owner's app promotes them (Schema.md, "Owner invitations").
+table OwnerInvite (
+    Key text primary key,
+    ExpiresAt text,                                     -- checked by the app that promotes
+    SignerKey text,
+    Signature text,
+    constraint NoUpdate check on update (false),
+    constraint ByOwner check on insert (
+        exists (select 1 from Strand.Manager G where G.MemberKey = new.SignerKey)
+        and verify(digest('Score.OwnerInvite', new.Key, new.ExpiresAt, new.SignerKey),
+            new.Signature, new.SignerKey, 'ed25519')
+    ),
+    -- Withdrawing an unused one: any owner, signing in the statement's context.
+    constraint WithdrawnByOwner check on delete (
+        exists (select 1 from Strand.Manager G where G.MemberKey = context.OwnerKey)
+        and verify(digest('Score.OwnerInvite.withdraw', old.Key), context.OwnerSignature, context.OwnerKey, 'ed25519')
+        and not exists (select 1 from OwnerClaim C where C.InviteKey = old.Key)
+    )
+) with context (OwnerKey text null, OwnerSignature text null)
+  with tags ("optimystic.network_watch" = true);
+
+-- A member using an owner invitation. The primary key makes each invitation good for one person.
+-- Signed with the invitation's key over the member's key, so holding the link is what it proves.
+table OwnerClaim (
+    InviteKey text primary key,
+    MemberKey text,
+    InviteSignature text,
+    foreign key (InviteKey) references OwnerInvite(Key),
+    constraint InsertOnly check on update, delete (false),
+    constraint ByInvitee check on insert (
+        exists (select 1 from Strand.Member M where M.Key = new.MemberKey)
+        and verify(digest('Score.OwnerClaim', new.InviteKey, new.MemberKey),
+            new.InviteSignature, new.InviteKey, 'ed25519')
+    )
+) with tags ("optimystic.network_watch" = true);
+
 ---------------------------------------------------------------------------------------------------
 -- Activities of every type
 ---------------------------------------------------------------------------------------------------
@@ -77,6 +114,9 @@ table Activity (
     constraint IdentityFixed check on update (
         new.Id = old.Id and new.Type = old.Type
         and new.CreatorKey = old.CreatorKey and new.CreatedAt = old.CreatedAt
+    ),
+    constraint CreatorIsOwner check on insert (
+        exists (select 1 from Strand.Manager G where G.MemberKey = new.CreatorKey)
     ),
     constraint ByCreator check on insert, update (
         exists (select 1 from Strand.Member M where M.Key = new.CreatorKey)

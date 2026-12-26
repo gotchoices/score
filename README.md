@@ -29,7 +29,7 @@ Score is built on [Sereus](https://sereus.org). Each group's data is a *strand*:
 |---|---|
 | [Design](docs/Design.md) | What the app does and why. Start here. |
 | [Architecture](docs/Architecture.md) | The shared core, the apps, and the repository layout |
-| [Schema](docs/Schema.md) | How the data is modeled and protected ([draft SQL](docs/schema.qsql)) |
+| [Schema](docs/Schema.md) | How the data is modeled and protected ([draft SQL](design/specs/domain/schema.qsql)) |
 | [Sereus notes](docs/Sereus.md) | What Score needs from Sereus: limits, tests and requests |
 | [Status](docs/STATUS.md) | Development stages, open questions and future ideas |
 

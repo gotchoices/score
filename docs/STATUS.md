@@ -1,6 +1,6 @@
 # Status
 
-**Stage 1 is done apart from review. Next: initialize Appeus.**
+**Stage 2 is under way. The two apps are bare scaffolds. Next: stories, then the core.**
 
 ## Stages
 
@@ -10,14 +10,15 @@ Each stage ends with something that works. Releases can be cut after any stage f
 - [x] Questions answered
 - [x] Design, architecture, schema and Sereus notes
 - [x] Draft schema checked in a local database
-- [ ] Reviewed by Kyle
+- [x] Reviewed by Kyle
 
 ### 2. Project setup
-- [ ] Run Appeus init
-- [ ] Fill in `design/specs/project.md` from the design documents
-- [ ] Move `schema.qsql` to `design/specs/domain/` and update links
-- [ ] Add the MIT license file and the Yarn workspace
-- [ ] Add the `mobile` and `web` targets
+- [x] Run Appeus init
+- [x] Fill in `design/specs/project.md` from the design documents
+- [x] Move `schema.qsql` to `design/specs/domain/`
+- [x] Trace the logo to SVG and make the app icons
+- [x] Add the `mobile` and `web` targets
+- [ ] Add the MIT license file, and the Yarn workspace with `packages/core`
 - [ ] Write stories for joining and regular scoring
 
 ### 3. Core
@@ -56,7 +57,6 @@ Done in Node and with throwaway screens, before building much UI.
 - [ ] Live totals for the presenter
 
 ### 8. Release preparation
-- [ ] Logo and icons
 - [ ] Terms of use, with legal advice
 - [ ] Accessibility review
 - [ ] Store listings
@@ -65,9 +65,7 @@ Done in Node and with throwaway screens, before building much UI.
 
 None of these blocks setup.
 
-- Should any member be able to create an activity, or only owners? The design says any member. A teacher may want a limit.
-- Can a presenter lower a student's raised hand? The design has only the student doing so.
-- Does the word "strand" appear in the app, as in Chat, or do we say "group"?
+- The app will teach Sereus terms, and Sereus says "manager" where our documents say "owner". (In Sereus an "owner key" is something else.) Should Score say "manager" too?
 - Who runs the default relay, and can it carry classroom traffic?
 
 ## Future ideas
