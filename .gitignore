@@ -17,6 +17,7 @@ dist/
 build/
 .next/
 .svelte-kit/
+test-results/
 
 # Environment
 .env

@@ -1,7 +1,7 @@
 import { noise } from '@chainsafe/libp2p-noise';
 import { yamux } from '@chainsafe/libp2p-yamux';
 import { circuitRelayServer, circuitRelayTransport } from '@libp2p/circuit-relay-v2';
-import { generateKeyPair } from '@libp2p/crypto/keys';
+import { generateKeyPair, generateKeyPairFromSeed } from '@libp2p/crypto/keys';
 import { identify } from '@libp2p/identify';
 import { webSockets } from '@libp2p/websockets';
 import { memoryNodeStorage, type OpenNodeStorage } from '@optimystic/db-p2p';
@@ -13,10 +13,14 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-/** A circuit relay in this process, over WebSockets. `host` is the address of this computer that parties use. */
-export async function startRelay(host = '127.0.0.1'): Promise<{ addr: string; stop(): Promise<void> }> {
+/**
+ * A circuit relay in this process, over WebSockets. `host` is the address of this computer that parties
+ * use. With a `seed`, the relay has the same identity every time.
+ */
+export async function startRelay(host = '127.0.0.1', port = 0, seed?: Uint8Array): Promise<{ addr: string; stop(): Promise<void> }> {
   const relay = await createLibp2p({
-    addresses: { listen: [`/ip4/${host}/tcp/0/ws`] },
+    ...(seed && { privateKey: await generateKeyPairFromSeed('Ed25519', seed) }),
+    addresses: { listen: [`/ip4/${host}/tcp/${port}/ws`] },
     transports: [webSockets()],
     connectionEncrypters: [noise()],
     streamMuxers: [yamux()],

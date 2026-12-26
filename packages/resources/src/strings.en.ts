@@ -135,6 +135,14 @@ export const strings = {
     addStandIn: 'Add a stand-in', standInNote: 'A stand-in is a player without a device. You enter their scores.', standInName: 'Name of the player', add: 'Add',
     keptBy: (name: string) => `Kept by ${name}`, awayNote: 'While you are away your blanks are not highlighted. Your scores stay.', existing: (name: string) => `Add ${name}`,
   },
+  web: {
+    keepPlace: 'This browser now holds your place on the strand. Clearing its data, or using a private window, loses it.', gotIt: 'Got it',
+    unsupported: 'Score can’t run in this browser. Try an up-to-date Chrome, Edge, Firefox or Safari, or the phone app.',
+    inApp: 'This page is open inside another app, which may forget your place. Open it in your normal browser instead.',
+    elsewhere: 'Score is open in another tab', elsewhereBody: 'Only one tab at a time can keep your scores.', useHere: 'Use it here',
+    joinHint: 'To scan a QR code, use your device’s camera. It opens the invitation here.', copy: 'Copy the link', copied: 'Copied',
+    present: 'Presentation view', leavePresent: 'Leave the presentation view', waitingScores: 'Waiting for the first scores.', loading: 'Opening Score…', back: 'Back',
+  },
   settings: {
     title: 'Settings', profile: 'Your name', profileNote: 'Used for strands you join from now on.',
     relay: 'Relay', relayNote: 'A relay passes traffic between devices that can’t reach each other directly. It can’t read your scores. One is already set.',
