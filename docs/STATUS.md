@@ -1,6 +1,6 @@
 # Status
 
-**Stage 3 is under way. The core has the score sheet, standings, schema tests and sample games. The two apps are still bare scaffolds. Next: the `ScoreModel` interface and its mock.**
+**Stage 3 is under way. The core has the score sheet, standings, schema tests and sample games. The two apps are still bare scaffolds. Next: the backend, and a first trial on a live strand.**
 
 ## Stages
 
@@ -26,7 +26,7 @@ Each stage ends with something that works. Releases can be cut after any stage f
 - [x] Schema tests
 - [x] The list of columns each signature covers, and sample games
 - [ ] Signing with a member's Sereus key
-- [ ] `ScoreModel` interface, and its mock implementation
+- [ ] Backend: queries and signed writes, tested on a local database
 - [ ] Link the core into both apps
 
 ### 4. Early Sereus trials

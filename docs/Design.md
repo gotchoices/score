@@ -56,12 +56,13 @@ A manager invitation works for one person because a manager can remove anyone, s
 
 ### Leaving
 
-Leaving a strand means that your app forgets it. Nothing changes in the strand: your name and scores stay, and you are still listed as a member. This has consequences that the app deals with or states:
+Leaving takes you off the strand's member list, and then your app forgets the strand. Your name and scores stay for the others. Highlighting of your blanks stops, nobody can add to your scores, and you no longer count when an activity is being deleted. Coming back takes a new invitation, and makes you a new member.
 
-- Before leaving, the app offers to suspend you, and any stand-ins you keep, in unfinished games. Otherwise the others will see you as missing, though they can hide you.
-- An activity you had not removed can't be deleted by the others unless a manager removes you from the strand.
-- If you are the only manager, nobody else will be able to create activities. The app suggests making someone else a manager first.
-- If anything you entered has not been sent, the app says so before you leave.
+- **Stand-ins you keep** stay too, and nobody can add to their scores either. The app says so first.
+- **Managers** stop being managers as part of leaving. If you are the only manager, the app suggests making someone else one first, because otherwise nobody could create activities or remove members.
+- **The last member** can't leave the list. The app just forgets the strand.
+- **Without a connection,** the others can't be told. The app offers to wait, or to forget the strand anyway. If you forget it, you remain on the list until a manager removes you.
+- **Unsent scores** would be lost, so the app says so before you leave.
 
 ### Staying connected
 
@@ -76,7 +77,7 @@ Any manager can create an activity by choosing a type and a name. Everyone on th
 
 - **Finishing:** any member can mark an activity finished or reopen it. Both are recorded with a name. The app stops offering score entry on a finished activity.
 - **Presenting:** the web app has a presentation view of any activity, for a projector or a tablet on the table. It is large, updates by itself and has no controls. For a game it shows the standings and scores; for feedback, only the topics the presenter picks, without names unless the presenter chooses to show them.
-- **Removing:** removing an activity hides it from your own list, and you can bring it back. When every current member has removed it, its data and photos are deleted for good. The last person is warned before that happens. Someone who has [left](#leaving) still counts until a manager removes them from the strand.
+- **Removing:** removing an activity hides it from your own list, and you can bring it back. When every current member has removed it, its data and photos are deleted for good. The last person is warned before that happens. People who have [left](#leaving) don't count.
 
 ## Regular scoring
 

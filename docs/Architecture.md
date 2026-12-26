@@ -11,16 +11,17 @@ Score follows the structure Chat worked out, described in Chat's [app-family doc
         └────── stores ────┘            ┐
                    │                    │
               ScoreModel                │  packages/core
+                   │                    │
              ┌─────┴──────┐             │
-           mock         sereus          │
-                          │             ┘
+           local         live           │
+        sample games      │             ┘
                   a running Sereus node, built by each app
 ```
 
 1. **All control logic lives in `packages/core`.** That includes queries, writes, signing, round and ranking calculations, invitations, and refresh. It uses no platform or UI code and is tested in Node.
 2. **Screens are thin.** Each app has its own screens, bound to the core's stores. Screens never call Sereus.
 3. **The app builds the node, and the core uses it.** Storage, transports, native crypto and background running differ by platform.
-4. **One model, two implementations.** Screens can run on mock data or on Sereus. The same test suite runs against both.
+4. **One backend, two databases.** The same queries, signing and writes run on a local Quereus database holding sample games, or on a live strand. There is no separate mock ([below](#local-and-live)).
 5. **A CLI should always be possible.** Nothing in the core may assume a screen. The Node test harness keeps this honest from the start.
 
 ## Repository layout
@@ -31,7 +32,7 @@ score/
     mobile/        React Native (bare), TypeScript: Android and iOS
     web/           SvelteKit, TypeScript: phone, tablet and desktop browsers
   packages/
-    core/          schema, model, mock and Sereus implementations, stores
+    core/          schema, model, backend, sample games, stores
     resources/     text strings, colors, logo
   design/          Appeus stories and specs
   site/            the sereus.org/score pages and app-link files
@@ -59,8 +60,9 @@ NativeScript with Svelte was the first choice for mobile. Sereus's NativeScript 
 |---|---|
 | `protocol/` | The schema, app id, schema version, invitation link format, and the exact field list each signature covers |
 | `model/` | The `ScoreModel` interface, result and error types, and pure calculations |
-| `sereus/` | The implementation over a running node |
-| `mock/` | The implementation over sample data, and the sample data |
+| `backend/` | Queries, signing and writes, over any Quereus database that holds the schema |
+| `local/` | An in-memory database, and the sample games that fill it |
+| `sereus/` | Strands, joining and connection state, over a running node |
 | `stores/` | Screen-level state that any UI framework can subscribe to |
 
 ### `ScoreModel`
@@ -79,6 +81,16 @@ NativeScript with Svelte was the first choice for mobile. Sereus's NativeScript 
 | `settings` | Relay, preferences |
 
 Expected failures come back as results with a stable error kind, such as `not-keeper`, `activity-finished` or `invitation-expired`. The app turns these into text.
+
+### Local and live
+
+| | Local | Live |
+|---|---|---|
+| Database | Quereus in memory | A Sereus strand |
+| Used for | Building screens, screenshots, tests | The real app |
+| Contents | Sample games, written as signed rows | Real data |
+
+Local runs therefore meet the same database rules as real ones. They can't show joining, invitations, connection state or unsent scores. A small stand-in supplies each of those states for screens, and trials on live strands test the real behavior.
 
 ### Pure calculations
 
@@ -132,7 +144,7 @@ Two points need early testing. Sereus says its strand invitations are sized for 
 |---|---|
 | Pure calculations | Rounds, ranking and totals |
 | Schema rules in local Quereus | Who may write what |
-| Model tests on mock and Sereus | Both implementations behave alike |
+| Backend tests on a local database | Every operation, against the real rules |
 | Node harness with several parties | Joining, syncing, offline entry |
 | Load test, 30 or more parties | Classroom use |
 | Real devices | Join time, same-Wi-Fi connections, Safari |

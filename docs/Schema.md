@@ -93,7 +93,7 @@ A modified app could create several keys and vote several times. Preventing that
 
 `PurgeableActivity` lists the activities that every current member has removed. Delete constraints on each activity-related table require the activity to be on that list. The app that records the last removal then deletes the rows, children first, in a second transaction.
 
-The view judges the state before the transaction begins, so the removals and the activity can be deleted together. Someone who joins late counts as a current member and must remove the activity too. So does someone whose app has forgotten the strand, since that changes nothing in the strand. A manager can remove such a member.
+The view judges the state before the transaction begins, so the removals and the activity can be deleted together. Someone who joins late counts as a current member and must remove the activity too. Someone who leaves doesn't count, because Sereus's `leaveStrand` removes them from `Strand.Member`. Someone whose app only forgot the strand does count, until a manager removes them.
 
 Two devices that are out of contact may disagree for a while about who the members are. If someone restores an activity while another device is deleting it, the deletion may win.
 

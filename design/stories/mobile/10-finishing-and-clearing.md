@@ -31,9 +31,9 @@ Context: The group has decided that round 14 was the last.
 
 ### Alternative Path D: leaving the strand
 
-3.1. Dan is moving away and leaves the strand. The app explains that it will forget the strand, that Dan's name and scores stay for the others, and that Dan would need a new invitation to come back.
-3.2. One game is unfinished, so the app offers to suspend Dan in it first.
-3.3. Dan never removed "Friday rummy", so the others can't delete it until Ann removes Dan from the strand. The app tells them who hasn't removed it.
+3.1. Dan is moving away and leaves the strand. The app explains that Dan's name and scores stay for the others, and that Dan would need a new invitation to come back.
+3.2. Everyone sees that Dan has left. Dan's blanks are no longer highlighted, and Dan no longer counts when a game is being deleted.
+3.3. If Dan has no connection, the app offers to wait, or to forget the strand anyway. In that case Dan stays on the member list until Ann removes Dan.
 
 ## Acceptance Criteria
 
@@ -43,7 +43,7 @@ Context: The group has decided that round 14 was the last.
 - [ ] A game is deleted only when every current member has removed it
 - [ ] Members who have removed a game can see who still has it
 - [ ] Leaving a strand explains what stays behind, and warns about unsent scores and about being the only manager
-- [ ] Leaving offers to suspend me, and my stand-ins, in unfinished games
+- [ ] Someone who has left stays on the sheet, without highlights, and doesn't hold up deleting
 - [ ] The last person is told clearly before that happens, and can stop
 
 ## Variants
