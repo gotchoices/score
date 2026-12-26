@@ -1,4 +1,4 @@
-import type { Game, Result, ScoreModel, ScoreStrand } from '@score/core';
+import { createReader, type Game, type Result, type ScoreModel, type ScoreStrand } from '@score/core';
 import { strings } from '@score/resources';
 
 interface Question { title: string; body: string; action: string; danger: boolean; answer: (yes: boolean) => void }
@@ -49,26 +49,19 @@ export class StrandData<T> {
       const id = strandId();
       const model = session.model;
       if (!model) return;
-      let [wanted, done, busy, stopped] = [0, 0, false, false];
-      const reload = async (): Promise<void> => {
-        wanted++;
-        if (busy) return;
-        busy = true;
+      let stopped = false;
+      /** Resolves once everything saved before the call has been read. */
+      const reload = createReader(async () => {
         try {
-          while (done < wanted) {
-            done = wanted;
-            const strand = model.strand(id);
-            if (!strand) continue;
-            const next = await read(strand);
-            if (!stopped) this.data = next;
-          }
+          const strand = model.strand(id);
+          if (!strand) return;
+          const next = await read(strand);
+          if (!stopped) this.data = next;
         } catch (error) {
           // The next change, or the regular re-read, tries again.
           console.warn('[score] could not read the strand:', error);
-        } finally {
-          busy = false;
         }
-      };
+      });
       this.#reload = reload;
       const stop = model.watch(id, () => { void reload(); });
       return () => { stopped = true; stop(); };

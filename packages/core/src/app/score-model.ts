@@ -52,6 +52,8 @@ export interface Unsent {
   scores: ReadonlySet<string>;
   /** Changes the strand would not accept, which have been undone here. */
   refused: number;
+  /** Changes have waited a while although this device is connected: too few of the others can be reached. */
+  held: boolean;
 }
 
 export const scoreKey = (activityId: string, playerId: string, round: number): string =>

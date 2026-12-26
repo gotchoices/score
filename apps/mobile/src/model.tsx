@@ -1,6 +1,6 @@
-import { type ErrorKind, type Game, type Result, type ScoreModel, type ScoreStrand } from '@score/core';
+import { createReader, type ErrorKind, type Game, type Result, type ScoreModel, type ScoreStrand } from '@score/core';
 import { strings } from '@score/resources';
-import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert } from 'react-native';
 
 const ModelContext = createContext<ScoreModel | null>(null);
@@ -24,34 +24,25 @@ export function useStrandData<T>(strandId: string, read: (strand: ScoreStrand) =
   const [data, setData] = useState<T>();
   const latest = useRef(read);
   latest.current = read;
-  const run = useRef({ wanted: 0, done: 0, busy: false, mounted: true });
+  const mounted = useRef(true);
 
-  const reload = useCallback(async () => {
-    const state = run.current;
-    state.wanted++;
-    if (state.busy) return;
-    state.busy = true;
+  /** Resolves once everything saved before the call has been read. */
+  const reload = useMemo(() => createReader(async () => {
     try {
-      while (state.done < state.wanted) {
-        state.done = state.wanted;
-        const strand = model.strand(strandId);
-        if (!strand) continue;
-        const next = await latest.current(strand);
-        if (state.mounted) setData(next);
-      }
+      const strand = model.strand(strandId);
+      if (!strand) return;
+      const next = await latest.current(strand);
+      if (mounted.current) setData(next);
     } catch (error) {
       // The next change, or the regular re-read, tries again.
       console.warn('[score] could not read the strand:', error);
-    } finally {
-      state.busy = false;
     }
-  }, [model, strandId]);
+  }), [model, strandId]);
 
   useEffect(() => {
-    const state = run.current;
-    state.mounted = true;
+    mounted.current = true;
     const stop = model.watch(strandId, () => { void reload(); });
-    return () => { state.mounted = false; stop(); };
+    return () => { mounted.current = false; stop(); };
   }, [model, strandId, reload]);
 
   return { data, reload };

@@ -37,6 +37,7 @@ export const strings = {
     starting: 'Starting Sereus…', offline: 'Not connected. Scores are saved here and sent later.',
     failed: (why: string) => `Sereus could not start: ${why}`,
     unsent: (n: number) => `${count(n, 'change', 'changes')} not sent yet`,
+    held: 'Waiting for more of the other players to open Score. Your scores are safe here, and will be sent then.',
     refused: (n: number) => `${count(n, 'change was', 'changes were')} not accepted by the strand and ${n === 1 ? 'was' : 'were'} undone.`,
   },
   newStrand: {
@@ -56,7 +57,7 @@ export const strings = {
       'not-an-invitation': 'This invitation is incomplete or is for another app. Ask for it again.',
       spent: 'This invitation has expired or has been used up. Ask for a new one.',
       unreachable: "The person who invited you can't be reached. Ask them to keep Score open, then try again.",
-      busy: 'Too many people are joining at once, or the other device is still starting. Try again in a moment.',
+      busy: 'Too many people are joining at once, or too few of the others have Score open. Ask them to open it, then try again.',
       refused: "This invitation can't be used. Ask for a new one.",
       failed: "Joining didn't work. Check your connection and try again.",
     },

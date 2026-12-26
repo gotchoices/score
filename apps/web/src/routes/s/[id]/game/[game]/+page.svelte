@@ -1,7 +1,7 @@
 <script lang="ts">
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
-  import { blanksToFill, type Cell, cellAt, type Column, followingEntry, latestEvent, myColumns, nextEntry, scoreKey } from '@score/core';
+  import { blanksToFill, briefly, type Cell, cellAt, type Column, followingEntry, latestEvent, myColumns, nextEntry, scoreKey } from '@score/core';
   import { strings } from '@score/resources';
   import Camera from '$lib/components/Camera.svelte';
   import Dialog from '$lib/components/Dialog.svelte';
@@ -50,8 +50,9 @@
     if (column.suspended) report(await strand.setParticipation(activityId, column.player.id, false));
     // Someone who keeps several players goes straight on to the next one's score for the round.
     const following = followingEntry(sheet, column.player.id, round);
+    // Read the sheet again first: clicking the score before it shows would open it as a blank.
+    await briefly(data.reload());
     open = following ? { kind: 'enter', playerId: following.player.id, round } : null;
-    await data.reload();
     // Enter opens the next round, so a whole game can be entered from the keyboard.
     if (!following) setTimeout(() => nextButton?.focus());
   };

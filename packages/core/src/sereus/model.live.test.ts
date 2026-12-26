@@ -98,7 +98,7 @@ describe('the live model', () => {
     unsubscribe();
     stop();
     expect(marked).toBe(true);
-    expect(bob.unsent(strandId)).toEqual({ count: 0, scores: new Set(), refused: 0 });
+    expect(bob.unsent(strandId)).toEqual({ count: 0, scores: new Set(), refused: 0, held: false });
     expect(changes).toBeGreaterThan(0);
     await until(() => ann.strands()[0]?.activeGame === 'Friday rummy', 'the game in the list');
   });

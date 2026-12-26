@@ -21,4 +21,5 @@
       <button type="button" onclick={() => live().clearRefused(strandId)}>{strings.common.close}</button></div>
   {/if}
   {#if unsent?.count && !status.connected}<div class="banner"><span>{strings.status.unsent(unsent.count)}</span></div>{/if}
+  {#if unsent?.held && status.connected}<div class="banner"><span>{strings.status.held}</span></div>{/if}
 </div>

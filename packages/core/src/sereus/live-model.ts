@@ -31,7 +31,9 @@ const JOIN_RETRY_MS = 2500;
 const DRAIN_MS = 15_000;
 const PHOTO_TIMEOUT_MS = 30_000;
 
-const NOTHING_UNSENT: Unsent = { count: 0, scores: new Set(), refused: 0 };
+const NOTHING_UNSENT: Unsent = { count: 0, scores: new Set(), refused: 0, held: false };
+/** After someone vanishes, the first score can take 15 s to be accepted without them (docs/Sereus.md). */
+const HELD_AFTER_MS = 20_000;
 const wait = (ms: number): Promise<void> => new Promise(resolve => { setTimeout(resolve, ms); });
 const messageOf = (error: unknown): string => (error instanceof Error ? error.message : String(error));
 
@@ -48,6 +50,9 @@ export function createLiveModel(host: NodeHost, store: TextStore, defaultRelay: 
   const failed = new Set<string>();
   const attaching = new Map<string, Promise<void>>();
   const refused = new Map<string, number>();
+  /** When each strand last had nothing waiting, or had something accepted. */
+  const lastMoved = new Map<string, number>();
+  const held = new Set<string>();
   let status: ModelStatus = { node: 'starting', connected: false };
   let summaries: readonly StrandSummary[] = [];
   let loaded: Promise<void> | null = null;
@@ -155,6 +160,21 @@ export function createLiveModel(host: NodeHost, store: TextStore, defaultRelay: 
     if (scores) void records.set('unsent', rest);
   }
 
+  /** Notices changes that stay in the queue, and when they start to move again. */
+  function refreshHeld(): void {
+    let changed = false;
+    for (const { id } of records.get('strands')) {
+      if (!queueOf(id)?.queueState().depth) lastMoved.set(id, Date.now());
+      const isHeld = status.connected && Date.now() - (lastMoved.get(id) ?? Date.now()) > HELD_AFTER_MS;
+      if (!lastMoved.has(id)) lastMoved.set(id, Date.now());
+      if (isHeld === held.has(id)) continue;
+      changed = true;
+      if (isHeld) held.add(id);
+      else held.delete(id);
+    }
+    if (changed) listeners.notify();
+  }
+
   async function drained(strandId: string): Promise<boolean> {
     const queue = queueOf(strandId);
     if (!queue || queue.queueState().depth === 0) return true;
@@ -234,7 +254,10 @@ export function createLiveModel(host: NodeHost, store: TextStore, defaultRelay: 
     host.on('strand:started', ({ strandId }) => { void reopen(strandId); });
     host.on('strand:queue-state', () => listeners.notify());
     host.on('strand:offline-status', ({ strandId, status: change }) => {
-      if (change.kind === 'committed') settled(change.transactionId);
+      if (change.kind === 'committed') {
+        settled(change.transactionId);
+        lastMoved.set(strandId, Date.now());
+      }
       if (change.kind === 'failed') {
         settled(change.transactionId);
         refused.set(strandId, (refused.get(strandId) ?? 0) + 1);
@@ -243,7 +266,7 @@ export function createLiveModel(host: NodeHost, store: TextStore, defaultRelay: 
       if (change.kind === 'committed' || change.kind === 'failed') listeners.notify();
     });
     host.onRestarted(() => { void wakeAll(); });
-    setInterval(() => refreshStatus(), 2000);
+    setInterval(() => { refreshStatus(); refreshHeld(); }, 2000);
   }
 
   async function reopen(strandId: string): Promise<void> {
@@ -281,6 +304,7 @@ export function createLiveModel(host: NodeHost, store: TextStore, defaultRelay: 
     try {
       if (!(await drained(strandId))) return fail('failed', 'Scores are still waiting to be sent');
       await change(requireNode());
+      await open.get(strandId)?.strand.memberKeys(true);
       return ok(undefined);
     } catch (error) {
       return refusal(error);
@@ -299,7 +323,7 @@ export function createLiveModel(host: NodeHost, store: TextStore, defaultRelay: 
   /** Uses the link's manager key, if it has one, now that the strand is open. */
   async function joined(strandId: string, link: InviteLink): Promise<JoinResult> {
     const strand = open.get(strandId)?.strand;
-    if (!link.managerKey || !strand || (await strand.managerKeys()).includes(strand.memberKey)) return { ok: true, strandId };
+    if (!link.managerKey || !strand || (await strand.managerKeys(true)).includes(strand.memberKey)) return { ok: true, strandId };
     const claimed = await strand.claimManager(link.managerKey);
     if (!claimed.ok) console.info(`[score] manager invitation: ${claimed.error.message}`);
     return { ok: true, strandId, manager: claimed.ok ? 'waiting' : 'used' };
@@ -429,7 +453,7 @@ export function createLiveModel(host: NodeHost, store: TextStore, defaultRelay: 
       const undone = refused.get(strandId) ?? 0;
       if (!entries.length && !undone) return NOTHING_UNSENT;
       const scores = records.get('unsent');
-      return { count: entries.length, scores: new Set(entries.flatMap(e => scores[e.transactionId] ?? [])), refused: undone };
+      return { count: entries.length, scores: new Set(entries.flatMap(e => scores[e.transactionId] ?? [])), refused: undone, held: held.has(strandId) };
     },
     clearRefused(strandId) {
       refused.delete(strandId);
@@ -473,7 +497,8 @@ export function createLiveModel(host: NodeHost, store: TextStore, defaultRelay: 
         const strand = open.get(strandId)?.strand;
         if (!strand) return { ok: false, kind: 'failed', message: 'The strand is not open' };
         if (!(await drained(strandId))) return { ok: false, kind: 'unsent', message: 'Scores are still waiting to be sent' };
-        const [members, managers] = await Promise.all([strand.memberKeys(), strand.managerKeys()]);
+        const members = await strand.memberKeys(true);
+        const managers = await strand.managerKeys();
         // The last member can't be taken off a strand, so it is only forgotten.
         if (members.length > 1) {
           if (managers.length === 1 && managers[0] === strand.memberKey) {

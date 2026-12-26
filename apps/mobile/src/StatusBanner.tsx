@@ -20,6 +20,7 @@ export function StatusBanner({ strandId }: { strandId?: string }) {
       ) : null}
       {/* A moment's delay is normal while connected, and the scores themselves are marked. */}
       {unsent?.count && !status.connected ? <Banner text={strings.status.unsent(unsent.count)} /> : null}
+      {unsent?.held && status.connected ? <Banner text={strings.status.held} /> : null}
     </>
   );
 }

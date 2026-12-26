@@ -63,6 +63,12 @@ export function parseRegularSettings(json: string): RegularSettings {
   return Number.isSafeInteger(raw['target']) ? { win, target: raw['target'] as number } : { win };
 }
 
+interface Membership { members: string[]; managers: string[] }
+/** How soon membership is read again: usually, and after a read that took longer than `SLOW_MS`. */
+const PROMPT_MS = 3000;
+const RELAXED_MS = 60_000;
+const SLOW_MS = 1000;
+
 /**
  * One score strand, as one member uses it. Works on any Quereus database that holds the Score schema
  * and Sereus's `Strand` tables: a local one with a sample game, or a live strand.
@@ -79,6 +85,10 @@ export class ScoreStrand {
     private readonly photos?: PhotoStore,
   ) {}
 
+  private known: Membership | null = null;
+  private reading: Promise<Membership> | null = null;
+  private readAgainAt = 0;
+
   get memberKey(): string { return this.me.publicKeyB64; }
 
   // ── The strand and its players ──────────────────────────────────────────────
@@ -91,12 +101,39 @@ export class ScoreStrand {
     return this.replace('StrandInfo', {}, { Name: name.trim() }, { SignerKey: this.memberKey });
   }
 
-  async memberKeys(): Promise<string[]> {
-    return (await this.rows('select Key from Strand.Member')).map(r => String(r['Key']));
+  /** The members as last known, unless `fresh` asks the strand. */
+  async memberKeys(fresh = false): Promise<string[]> { return (await this.membership(fresh)).members; }
+
+  async managerKeys(fresh = false): Promise<string[]> { return (await this.membership(fresh)).managers; }
+
+  /**
+   * Sereus answers a read of its own tables only after trying to reach every member, which takes seconds
+   * for each who is gone, and other reads wait behind it (docs/Sereus.md). So screens get what was last
+   * read, and it is read again now and then: less often when that is slow.
+   */
+  private async membership(fresh: boolean): Promise<Membership> {
+    const known = this.known;
+    if (known && !fresh) {
+      if (Date.now() >= this.readAgainAt) this.readMembership().catch(() => undefined);
+      return known;
+    }
+    // A read already under way may have begun before the change that the caller wants to see.
+    if (fresh) await this.reading?.catch(() => undefined);
+    return this.readMembership();
   }
 
-  async managerKeys(): Promise<string[]> {
-    return (await this.rows('select MemberKey from Strand.Manager')).map(r => String(r['MemberKey']));
+  private readMembership(): Promise<Membership> {
+    return this.reading ??= (async () => {
+      const began = Date.now();
+      try {
+        const members = (await this.rows('select Key from Strand.Member')).map(r => String(r['Key']));
+        const managers = (await this.rows('select MemberKey from Strand.Manager')).map(r => String(r['MemberKey']));
+        return (this.known = { members, managers });
+      } finally {
+        this.readAgainAt = Date.now() + (Date.now() - began > SLOW_MS ? RELAXED_MS : PROMPT_MS);
+        this.reading = null;
+      }
+    })();
   }
 
   // ── Manager invitations (docs/Schema.md) ────────────────────────────────────

@@ -11,3 +11,4 @@ export { memoryStore, type TextStore } from './app/store.js';
 export * from './backend/result.js';
 export * from './backend/score-strand.js';
 export { SCORE_SCHEMA_QSQL } from './protocol/schema.generated.js';
+export { briefly, createReader } from './app/reader.js';

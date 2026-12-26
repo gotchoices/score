@@ -35,7 +35,7 @@ export async function createSampleModel(options: SampleOptions = {}): Promise<Sc
   const open = new Map<string, ScoreStrand>();
   let list: StrandSummary[] = [];
   let relay = '/dns4/relay.example.org/tcp/443/wss';
-  let unsent: Unsent = options.unsent ?? { count: 0, scores: new Set(), refused: 0 };
+  let unsent: Unsent = options.unsent ?? { count: 0, scores: new Set(), refused: 0, held: false };
 
   const add = (id: string, local: LocalStrand, member: string, name: string, activeGame?: string): void => {
     open.set(id, local.as(member));

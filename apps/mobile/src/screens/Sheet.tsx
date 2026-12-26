@@ -1,4 +1,4 @@
-import { blanksToFill, type Cell, cellAt, type Column, followingEntry, latestEvent, myColumns, nextEntry, scoreKey } from '@score/core';
+import { blanksToFill, briefly, type Cell, cellAt, type Column, followingEntry, latestEvent, myColumns, nextEntry, scoreKey } from '@score/core';
 import { strings } from '@score/resources';
 import React, { useLayoutEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
@@ -52,8 +52,9 @@ export function Sheet({ navigation, route }: ScreenProps<'Sheet'>) {
     if (column.suspended) report(await strand.setParticipation(activityId, column.player.id, false));
     // Someone who keeps several players goes straight on to the next one's score for the round.
     const following = followingEntry(sheet, column.player.id, round);
+    // Read the sheet again first: tapping the score before it shows would open it as a blank.
+    await briefly(reload());
     setOpen(following ? { kind: 'enter', playerId: following.player.id, round } : null);
-    await reload();
   };
 
   const setFinished = async (finished: boolean) => {
