@@ -18,4 +18,16 @@ buildscript {
     }
 }
 
+// React Native 0.89's fbjni needs libraries compiled against SDK 36 or later; some still
+// fix an older one in their own build.gradle. Raise any such
+// library to ours. compileSdk only: it does not change any library's runtime behavior.
+subprojects { sp ->
+    def raise = {
+        if (sp.plugins.hasPlugin("com.android.library") && (sp.android.compileSdk ?: 0) < rootProject.ext.compileSdkVersion) {
+            sp.android.compileSdk = rootProject.ext.compileSdkVersion
+        }
+    }
+    if (sp.state.executed) raise() else sp.afterEvaluate(raise)
+}
+
 apply plugin: "com.facebook.react.rootproject"

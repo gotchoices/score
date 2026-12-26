@@ -13,10 +13,10 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-/** A circuit relay in this process, on loopback WebSockets. */
-export async function startRelay(): Promise<{ addr: string; stop(): Promise<void> }> {
+/** A circuit relay in this process, over WebSockets. `host` is the address of this computer that parties use. */
+export async function startRelay(host = '127.0.0.1'): Promise<{ addr: string; stop(): Promise<void> }> {
   const relay = await createLibp2p({
-    addresses: { listen: ['/ip4/127.0.0.1/tcp/0/ws'] },
+    addresses: { listen: [`/ip4/${host}/tcp/0/ws`] },
     transports: [webSockets()],
     connectionEncrypters: [noise()],
     streamMuxers: [yamux()],

@@ -44,7 +44,7 @@ The effect of sleeping devices is our reading of the documentation and needs mea
 
 ## What the first trials showed
 
-Run on 2026-12-26 with `yarn test:live`: several people as separate nodes in one Node.js process on a Mac, meeting only through a local relay. There is no network delay, so phones will be slower.
+Run on 2026-12-26 with `yarn test:live`: several people as separate nodes in one Node.js process on a Mac, meeting only through a local relay. There is no network delay, so phones are slower (below).
 
 **Works.** The schema runs unchanged on a live strand, `committed` reads included. Three people joined with one invitation, played, verified, corrected, promoted a manager and left, and the game was then deleted. This passed every time in four runs. A game also carried on after its creator left and switched off. An invitation is about 370 characters.
 
@@ -61,6 +61,20 @@ Run on 2026-12-26 with `yarn test:live`: several people as separate nodes in one
 | The same in Sereus's offline mode | Saved in about 0.6 seconds. Three rounds, entered back to back, took 17 seconds to reach everyone. |
 
 The processor was mostly idle during slow joins, and the delays come in steps of 20 to 25 seconds, so they look like timeouts. We have not found the cause.
+
+**On real phones** (same day, release build): a Mac started the strand, and a Galaxy S21 and a 2016 Galaxy S7 joined it through a relay on the same Wi-Fi. Three runs with both phones, each complete:
+
+| What | S21 | S7 |
+|---|---|---|
+| Start Sereus, with a new identity | 1.4 to 1.9 s | 7 s |
+| Join | 4 to 5 s | 11 to 13 s |
+| Save a score, nobody else writing | 0.6 to 0.8 s | 1.1 to 1.4 s |
+| Save a score, all three at once | 2 to 5 s | 4 to 6 s |
+| Save a score in offline mode | 0.1 s | 0.4 s |
+| Deliver three such scores while the others do the same | 11 to 17 s | 5 to 10 s |
+| Read a three-player sheet | under 0.1 s | 0.1 to 0.2 s |
+
+Two phones joining together took no longer than one after the other. Larger groups on phones are not tested. The [trial](../apps/mobile/trial/README.md) can be repeated.
 
 **What this means for Score**
 
