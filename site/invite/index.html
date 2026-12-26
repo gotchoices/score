@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>You're invited to Sereus Score</title>
+  <meta name="description" content="Someone invited you to join a strand on Sereus Score, a shared scoreboard." />
+  <meta name="robots" content="noindex" />
+  <link rel="icon" href="/score/images/logo.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="/score/styles.css" />
+</head>
+<body>
+  <header class="hero">
+    <img class="logo" src="/score/images/logo.svg" alt="" width="88" height="88" />
+    <h1>You're invited</h1>
+    <p class="tagline">Someone wants you to join their strand on Sereus&nbsp;Score.</p>
+  </header>
+
+  <main>
+    <section class="invite-card">
+      <p>
+        Sereus Score is a shared scoreboard. A strand is a group and the data it
+        shares. You don't need an account.
+      </p>
+
+      <p id="no-invitation" role="status" hidden>
+        <strong>This link is missing its invitation.</strong> Ask whoever sent it for
+        the full link.
+      </p>
+
+      <!-- Every choice starts out as "coming soon". The script below turns one into a
+           working link when its constant has a value. -->
+      <h2>Choose how to join</h2>
+      <ul class="choices">
+        <li id="open-app">
+          <a class="btn-primary" role="link" aria-disabled="true">Open the app
+            <span class="soon">Coming soon</span></a>
+          <p class="note">If Score is already on this device.</p>
+        </li>
+        <li id="get-app">
+          <a class="btn-secondary" role="link" aria-disabled="true">Get the app
+            <span class="soon">Coming soon</span></a>
+          <p class="note">Install it, then come back to this page and open the app.</p>
+        </li>
+        <li id="use-browser">
+          <a class="btn-secondary" role="link" aria-disabled="true">Join in the browser
+            <span class="soon">Coming soon</span></a>
+          <p class="note">Nothing to install.</p>
+        </li>
+      </ul>
+
+      <p class="note" id="in-development">
+        Score is still in development. The choices marked “Coming soon” don't work yet.
+      </p>
+    </section>
+
+    <section class="how">
+      <h2>What happens next</h2>
+      <ol class="steps">
+        <li>Choose the app or the browser.</li>
+        <li>Enter the name you want the others to see.</li>
+        <li>The strand opens, with everyone's scores.</li>
+      </ol>
+      <p class="note">
+        Invitations expire. If this one no longer works, ask for a new one. Keep the
+        link to yourself unless you were asked to pass it on, because it may work for
+        anyone who has it.
+      </p>
+    </section>
+  </main>
+
+  <footer>
+    <p>Part of the <a href="https://sereus.org/">Sereus</a> project. <a href="/score/">About Sereus Score</a></p>
+  </footer>
+
+  <script>
+    // Served at /score/invite/ as a plain static page (no server rewrite). The
+    // invitation arrives after the '#': https://sereus.org/score/invite#<invitation>.
+    // Browsers never send a fragment to the server, and this page must keep it that
+    // way: don't put it in a query string, a request, a log, or on the page.
+    // The invitation is opaque. An owner invitation has an extra key in it and is
+    // handled the same way, so it is never decoded or parsed here.
+    (function () {
+      // ── Undecided values. While one is empty, its choice says "Coming soon". ──
+      // The app's custom URL scheme, without "://".
+      var APP_SCHEME = '';
+      // Where to get the app: a store listing, a download, or a page of ours.
+      var GET_APP_URL = '';
+      // The web app's https address, without a fragment.
+      var WEB_APP_URL = '';
+      // ── Decided. ──
+      var APP_ID = 'org.sereus.score';
+
+      function activate(id, href, newTab) {
+        var a = document.querySelector('#' + id + ' a');
+        a.setAttribute('href', href);
+        a.removeAttribute('aria-disabled');
+        a.removeAttribute('role');
+        if (newTab) { a.target = '_blank'; a.rel = 'noopener noreferrer'; }
+        var soon = a.querySelector('.soon');
+        if (soon) soon.remove();
+      }
+
+      function setUp() {
+        var invitation = location.hash.slice(1); // exactly as it is in the URL
+        var missing = !invitation;
+        document.getElementById('no-invitation').hidden = !missing;
+        document.getElementById('open-app').hidden = missing;
+        document.getElementById('use-browser').hidden = missing;
+
+        if (GET_APP_URL) {
+          // Opens in a new tab, so this page and its invitation are still here
+          // afterwards. The fragment is added only to a page on this site: scripts on
+          // a store's page could read it. Never use a store's "referrer" parameter
+          // to carry it, because that is sent to the store.
+          var get = new URL(GET_APP_URL, location.href);
+          if (!missing && get.origin === location.origin) get.hash = invitation;
+          activate('get-app', get.href, true);
+        }
+        if (missing) return;
+
+        if (APP_SCHEME) {
+          // On Android a Chrome intent:// URL launches the app (browsers there drop a
+          // custom-scheme link), with this page as the fallback if the app is not
+          // installed. The invitation goes in the path, because '#' begins the
+          // intent's own parameters. The app decodes it once to get the exact text
+          // back. Neither URL reaches a server.
+          var path = 'invite/' + encodeURIComponent(invitation);
+          var here = location.origin + location.pathname + '#' + invitation;
+          activate('open-app', /Android/i.test(navigator.userAgent)
+            ? 'intent://' + path + '#Intent;scheme=' + APP_SCHEME + ';package=' + APP_ID +
+                ';S.browser_fallback_url=' + encodeURIComponent(here) + ';end'
+            : APP_SCHEME + '://' + path);
+        }
+        if (WEB_APP_URL) activate('use-browser', WEB_APP_URL + '#' + invitation);
+        if (APP_SCHEME && GET_APP_URL && WEB_APP_URL) {
+          document.getElementById('in-development').hidden = true;
+        }
+      }
+
+      setUp();
+      // Pasting another invitation into the same tab changes only the fragment.
+      window.addEventListener('hashchange', setUp);
+    })();
+  </script>
+</body>
+</html>

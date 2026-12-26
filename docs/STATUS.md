@@ -61,6 +61,14 @@ Done in Node and with throwaway screens, before building much UI.
 - [ ] Accessibility review
 - [ ] Store listings
 
+## Issues found in Appeus
+
+Not yet reported or fixed.
+
+- The React Native scaffold is built in a temporary folder and then moved, with `ios/build` and `ios/Pods` included. Those hold absolute paths, so the first `pod install` fails until they are deleted.
+- It installs with npm even when yarn is chosen, leaving `package-lock.json` behind.
+- The SvelteKit scaffold uses the older `<slot />` form in its layout, and an empty file as its favicon.
+
 ## Open questions
 
 None of these blocks setup.

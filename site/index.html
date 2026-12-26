@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Sereus Score: a shared scoreboard, no accounts, no server</title>
+  <meta name="description" content="Sereus Score is a shared scoreboard for any group of people, with no server and no accounts. It is in development." />
+  <link rel="icon" href="/score/images/logo.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="/score/styles.css" />
+</head>
+<body>
+  <header class="hero">
+    <img class="logo" src="/score/images/logo.svg" alt="" width="88" height="88" />
+    <h1>Sereus Score</h1>
+    <p class="tagline">A shared scoreboard. No accounts, no server.</p>
+    <p class="lede">
+      Everyone at the table keeps their own score and sees everyone else's. In a
+      classroom, a teacher can ask questions and watch the answers arrive.
+    </p>
+  </header>
+
+  <main>
+    <section class="invite-card" id="status">
+      <h2>In development</h2>
+      <p>
+        Score can't be used or downloaded yet. It is planned for Android, iOS and the
+        web. This page describes what we are building.
+      </p>
+    </section>
+
+    <section class="how">
+      <h2>How it will work</h2>
+      <ol class="steps">
+        <li><strong>Start a strand.</strong> A strand is a group and the data it shares, such as “Friends Rummy Group”.</li>
+        <li><strong>Show the QR code</strong>, or send the link. Each person joins in the app or in a web browser and enters a name.</li>
+        <li><strong>Keep score.</strong> Each person enters their own. Totals and ranking are always in view.</li>
+      </ol>
+      <p class="note">
+        Score records what people enter and who entered it. It does not know the rules
+        of any game.
+      </p>
+    </section>
+
+    <section class="features">
+      <h2>What it will do</h2>
+      <ul class="steps">
+        <li><strong>Regular scoring:</strong> running totals over any number of rounds, with ranking.</li>
+        <li><strong>Feedback:</strong> topics that people vote on or respond to, with names or anonymously, once or continuously.</li>
+        <li><strong>Trust when you want it:</strong> a neighbor can verify a score, and a photo can back it up. Every edit stays in the history.</li>
+        <li><strong>Stand-ins:</strong> you can keep score for someone who has no device.</li>
+      </ul>
+    </section>
+
+    <section class="data">
+      <h2>Where the data lives</h2>
+      <p>
+        Score is built on <a href="https://sereus.org/">Sereus</a>. A strand is a small
+        database shared among the members' own devices. The database itself refuses a
+        score that isn't signed by the person entitled to enter it.
+      </p>
+      <p class="note">
+        Names, pictures, scores and answers are copied to every member's device.
+        Removing a member stops further sharing, but can't erase what they already have.
+      </p>
+      <p class="note">
+        Devices that can't reach each other directly will connect through a relay. Score
+        will come with one already set, and you can change it. The Sereus Chat site
+        explains <a href="https://sereus.org/chat/relays.html">what a relay is and what
+        it can see</a>. The relay buttons on that page are for Chat.
+      </p>
+    </section>
+
+    <section class="invited" id="invited">
+      <h2>Got an invitation?</h2>
+      <p>
+        Open the link you were sent, or scan the QR code. It leads to a page with the
+        ways to join.
+      </p>
+    </section>
+  </main>
+
+  <footer>
+    <p>Part of the <a href="https://sereus.org/">Sereus</a> project.</p>
+  </footer>
+</body>
+</html>

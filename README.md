@@ -1,3 +1,5 @@
+<img src="packages/resources/brand/logo.svg" alt="" width="96" align="right">
+
 # Sereus Score
 
 A shared scoreboard for any group of people, with no server and no accounts.
@@ -21,7 +23,7 @@ Score is built on [Sereus](https://sereus.org). Each group's data is a *strand*:
 
 ## Status
 
-**Design stage. There is no app to run yet.** The draft schema's rules have been checked in a local database, but not yet on a live strand. Progress and next steps are in [docs/STATUS.md](docs/STATUS.md).
+**Early development.** The mobile and web apps are bare scaffolds that show only a title. The draft schema's rules have been checked in a local database, but not yet on a live strand. Progress and next steps are in [docs/STATUS.md](docs/STATUS.md).
 
 ## Documentation
 
@@ -34,6 +36,30 @@ Score is built on [Sereus](https://sereus.org). Each group's data is a *strand*:
 | [Status](docs/STATUS.md) | Development stages, open questions and future ideas |
 
 [Brainstorm](docs/Brainstorm.md) and [Questions](docs/Questions.md) are the original notes and the decisions made from them. Where they differ from the documents above, the documents above are current.
+
+## Development
+
+You need Node.js 22.11 or later, Yarn, and the usual React Native tools for Android or iOS.
+
+The project uses [Appeus](https://github.com/gotchoices/appeus), a design-first workflow. Its links are not in git, so create them after cloning, from the project folder:
+
+```bash
+/path/to/appeus/scripts/init-project.sh
+```
+
+Each app has its own dependencies:
+
+```bash
+# Web
+cd apps/web && yarn install && yarn dev
+
+# Mobile
+cd apps/mobile && yarn install
+yarn start            # in one terminal
+yarn android          # in another; or, after `pod install` in ios/, yarn ios
+```
+
+To choose the Android device, emulator or port, set `DEVICE_SERIAL`, `AVD_NAME`, `EMULATOR_PORT` or `METRO_PORT` in `apps/mobile/.env.ports.local`. [env-defaults.sh](apps/mobile/env-defaults.sh) explains each.
 
 ## License
 

@@ -1,0 +1,15 @@
+{
+  "applinks": {
+    "apps": [],
+    "details": [
+      {
+        "appID": "6849Q7KVP5.org.sereus.score",
+        "paths": [
+          "/score/invite",
+          "/score/invite/",
+          "/score/invite/*"
+        ]
+      }
+    ]
+  }
+}

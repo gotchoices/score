@@ -25,6 +25,7 @@ Testing and improving Sereus is one of Score's goals. This document lists what S
 | By default each block of data is held by four devices | In a large strand, no phone holds everything, so sleeping phones matter more |
 | Change notifications are off by default | Each app must turn them on |
 | Firefox and Safari are untested | iPhone browser use is a risk |
+| Android 17 asks the user before an app may reach devices on the local network (iOS already does) | Same-Wi-Fi connections need a permission, with an explanation, and must fall back to the relay if refused |
 
 The effect of sleeping devices is our reading of the documentation and needs measuring.
 
