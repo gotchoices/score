@@ -47,6 +47,12 @@ The project uses [Appeus](https://github.com/gotchoices/appeus), a design-first 
 /path/to/appeus/scripts/init-project.sh
 ```
 
+The shared core holds everything that isn't a screen. From the project folder:
+
+```bash
+yarn install && yarn test
+```
+
 Each app has its own dependencies:
 
 ```bash

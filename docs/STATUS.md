@@ -1,6 +1,6 @@
 # Status
 
-**Stage 2 is under way. The two apps are bare scaffolds, and the stories are drafted for review. Next: the core.**
+**Stage 3 is under way. The core has the score sheet, standings, schema tests and sample games. The two apps are still bare scaffolds. Next: the `ScoreModel` interface and its mock.**
 
 ## Stages
 
@@ -18,14 +18,16 @@ Each stage ends with something that works. Releases can be cut after any stage f
 - [x] Move `schema.qsql` to `design/specs/domain/`
 - [x] Trace the logo to SVG and make the app icons
 - [x] Add the `mobile` and `web` targets
-- [ ] Add the MIT license file, and the Yarn workspace with `packages/core`
-- [ ] Stories: drafted for [mobile](../design/stories/mobile/index.md) and [web](../design/stories/web/index.md), awaiting review
+- [x] Add the MIT license file, and the Yarn workspace with `packages/core`
+- [x] Stories for [mobile](../design/stories/mobile/index.md) and [web](../design/stories/web/index.md)
 
 ### 3. Core
-- [ ] Sheet and standings calculations, with tests
-- [ ] Schema tests, ported from the design check
-- [ ] Signing for every kind of row
-- [ ] Mock model and sample data
+- [x] Sheet and standings calculations, with tests
+- [x] Schema tests
+- [x] The list of columns each signature covers, and sample games
+- [ ] Signing with a member's Sereus key
+- [ ] `ScoreModel` interface, and its mock implementation
+- [ ] Link the core into both apps
 
 ### 4. Early Sereus trials
 Done in Node and with throwaway screens, before building much UI.
@@ -42,6 +44,7 @@ Done in Node and with throwaway screens, before building much UI.
 - [ ] Finish and reopen
 - [ ] Landing page and app links
 - [ ] Mobile and web
+- [ ] Presentation view (web)
 
 ### 6. Trust and housekeeping
 - [ ] Verification
@@ -54,7 +57,7 @@ Done in Node and with throwaway screens, before building much UI.
 - [ ] Load test with 30 to 100 parties
 - [ ] Topics and answers
 - [ ] Anonymous topics
-- [ ] Live totals for the presenter
+- [ ] Live totals for the presenter, and topics in the presentation view
 
 ### 8. Release preparation
 - [ ] Terms of use, with legal advice

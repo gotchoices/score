@@ -1,0 +1,37 @@
+{
+  "name": "@score/core",
+  "version": "0.0.0",
+  "private": true,
+  "license": "MIT",
+  "description": "Sereus Score's shared core. No platform or UI code; see docs/Architecture.md.",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./mock": {
+      "types": "./dist/mock/index.d.ts",
+      "default": "./dist/mock/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "codegen": "node scripts/gen-schema.mjs",
+    "build": "node scripts/gen-schema.mjs && tsc -p tsconfig.build.json",
+    "typecheck": "node scripts/gen-schema.mjs && tsc -p tsconfig.json --noEmit",
+    "test": "node scripts/gen-schema.mjs && vitest run"
+  },
+  "devDependencies": {
+    "@optimystic/quereus-plugin-crypto": "1.35.0",
+    "@quereus/quereus": "6.4.0",
+    "@types/node": "^24.0.0",
+    "typescript": "^5.9.3",
+    "vitest": "^4.0.17"
+  }
+}

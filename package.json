@@ -1,0 +1,15 @@
+{
+  "name": "sereus-score",
+  "private": true,
+  "license": "MIT",
+  "description": "Sereus Score. Workspace root for the shared packages. The apps are not members: each has its own lockfile (docs/Architecture.md).",
+  "packageManager": "yarn@4.3.1",
+  "workspaces": [
+    "packages/core"
+  ],
+  "scripts": {
+    "build": "yarn workspace @score/core build",
+    "typecheck": "yarn workspace @score/core typecheck",
+    "test": "yarn workspace @score/core test"
+  }
+}
