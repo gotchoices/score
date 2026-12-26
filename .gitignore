@@ -38,7 +38,7 @@ tmp/
 
 # This project uses yarn
 package-lock.json
-.yarn/*
-!.yarn/patches
-!.yarn/plugins
-!.yarn/releases
+**/.yarn/*
+!**/.yarn/patches
+!**/.yarn/plugins
+!**/.yarn/releases
