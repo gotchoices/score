@@ -23,7 +23,7 @@ Score is built on [Sereus](https://sereus.org). Each group's data is a *strand*:
 
 ## Status
 
-**Early development.** The Android app does regular scoring. Several people joining at the same moment is still slow. The iOS app shares the same code and has had little testing. Feedback, photos and the web app are not built. Progress and next steps are in [docs/STATUS.md](docs/STATUS.md).
+**Early development.** The Android app and the web app do regular scoring. The web app is not published yet. Phones become slow when a player disappears. Several people joining at the same moment is still slow. The iOS app shares the same code and has had little testing. Feedback, photos and the web app are not built. Progress and next steps are in [docs/STATUS.md](docs/STATUS.md).
 
 ## Documentation
 

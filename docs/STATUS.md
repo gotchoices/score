@@ -1,6 +1,6 @@
 # Status
 
-**The Android app keeps score. People can start a strand, invite others, play, correct and verify scores, keep score for a stand-in, step away and leave. Three phones have played a round with no computer involved. The web app is still a placeholder. Next: faster joining, then the web app.**
+**The Android app keeps score. People can start a strand, invite others, play, correct and verify scores, keep score for a stand-in, step away and leave. Three phones have played a round with no computer involved. The web app does the same, but can't be published until the relay accepts secure connections. When a player disappears, phones become very slow ([details](Sereus.md#when-someone-disappears)). Next: that, then faster joining.**
 
 ## Stages
 
@@ -27,9 +27,10 @@ Each stage ends with something that works. Releases can be cut after any stage f
 - [x] The list of columns each signature covers, and sample games
 - [x] Signing with a member's Sereus key
 - [x] Backend for regular scoring: queries and signed writes, tested on a local database
-- [ ] Backend for photos, manager invitations and feedback
+- [x] Backend for photos and manager invitations
+- [ ] Backend for feedback
 - [x] Link the core into the mobile app
-- [ ] Link the core into the web app
+- [x] Link the core into the web app
 
 ### 4. Early Sereus trials
 Done in Node and with throwaway screens, before building much UI.
@@ -37,7 +38,9 @@ Done in Node and with throwaway screens, before building much UI.
 - [ ] Join time, and several people joining at once: too slow, cause not known
 - [x] Two Android phones join a strand and keep score with a computer
 - [ ] QR code density: read from a screenshot, not yet by a phone's camera
-- [ ] Safari on iPhone
+- [ ] Safari on iPhone: WebKit on a computer works
+- [x] A phone and a browser in one game, through the public relay
+- [ ] Someone disappearing mid-game: nothing is lost, but phones become very slow
 - [x] Phones only, with a relay
 - [ ] iPhone, or its simulator: the app starts in the simulator; joining a strand is not tested
 
@@ -46,18 +49,19 @@ Done in Node and with throwaway screens, before building much UI.
 - [x] Score sheet, entry, editing and history (mobile)
 - [x] Stand-ins, suspend and hide (mobile)
 - [x] Finish and reopen (mobile)
-- [ ] Rename a game, or change its settings
+- [x] Rename a game, or change its settings: covered by automated tests, not yet tried on a phone
 - [x] Landing page
 - [ ] App links: in the app; they need the site published again, and iOS needs Associated Domains
-- [ ] The same in the web app
-- [ ] Presentation view (web)
+- [x] The same in the web app, tested in Chromium, Firefox and WebKit
+- [x] Presentation view (web)
+- [ ] Publish the web app: the relay needs a secure address first ([how](../apps/web/README.md#publishing))
 
 ### 6. Trust and housekeeping
 - [x] Verification (mobile)
-- [ ] Photo proof
+- [x] Photo proof
 - [x] Remove, restore and delete activities (mobile)
 - [x] Managers: remove members, promote (mobile)
-- [ ] Manager invitations
+- [x] Manager invitations
 - [x] Offline entry with unsent markers (mobile)
 
 ### 7. Feedback

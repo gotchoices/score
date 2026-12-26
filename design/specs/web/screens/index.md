@@ -1,21 +1,17 @@
-# Screens Plan
+# Web screens
 
-List of screens for this target with routes and status.
+Each follows the mobile screen of the same name ([mobile screens](../../mobile/screens/index.md)) and its stories. Only the differences are listed. All are built.
 
-## Instructions
-
-- List each screen with a clear, stable name
-- Add the route name (PascalCase, used for navigation and deep links)
-- Spec file uses kebab-case (`item-list.md` for route `ItemList`)
-- Note variants to support in mock data (for example: happy, empty, error ...)
-
-## Screens
-
-| Screen Name | Route | Spec File | Variants | Status |
-|-------------|-------|-----------|----------|--------|
-| <Name> | <Route> | <spec-file>.md | happy, empty, error | draft |
-
-## Notes
-
-- Add/remove rows as needed
-- Keep this index in sync with `../navigation.md`
+| Screen | Address (after `#`) | Also relies on mobile stories | Differences |
+|---|---|---|---|
+| Strands, welcome | `/` | 01, 07 | |
+| New strand | `/new` | 01 | |
+| Join | `/join` | 03 | An invitation in the address is moved out of it. No scanner: paste a link |
+| Strand | `/s/:id` | 02, 12 | Says once that this browser keeps the person's place |
+| Invite | `/s/:id/invite` | 02, 03 | Copies the link |
+| Members | `/s/:id/members` | 02, 12 | |
+| New game, change a game | `/s/:id/game/new`, `/s/:id/game/:game/edit` | 04, 06 | |
+| Score sheet | `/s/:id/game/:game` | 04, 05, 06, 08, 09, 10, 12 | A table that uses the full width. A round can be entered from the keyboard alone. Photos open in a dialog |
+| Players | `/s/:id/game/:game/players` | 06, 08 | |
+| Presentation view | `/s/:id/game/:game/present` | web 03 | Web only. Large, best first, no controls. Escape leaves |
+| Settings | `/settings` | | |

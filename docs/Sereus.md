@@ -95,6 +95,24 @@ The link was 633 characters long. A computer read its QR code from the S21's scr
 - **Scores use offline mode,** so that entering one never waits for the others.
 - **Joining together must be fixed or managed** before a table of eight, let alone a class, scans one code. The app can retry by itself, but that only hides the delay.
 
+## When someone disappears
+
+Measured on 2026-12-26 with [vanish-trial.mjs](../packages/core/scripts/vanish-trial.mjs), which gives each person a process and then kills some (the app was closed) or freezes them (asleep, or out of range). Everyone uses offline mode.
+
+| Who is gone | What the others notice, on a computer |
+|---|---|
+| 1 of 4 | Nothing: scores still arrive in about 1 s, and new people can join |
+| 1 of 3 | The first score takes 7 to 15 s to arrive, and later ones under 1 s. New people can join |
+| 2 of 3, or 1 of 2 | Scores are saved but wait, and **nobody can join**, until enough people return. Then they arrive in about 2 s |
+
+So a change needs more than half of the group. The queue keeps each score on the device until then, and the app says that it is waiting (`Unsent.held`). A commit's durability events would add little: in offline mode a score counts as sent only once the others have taken it.
+
+**On phones it is much worse.** With a Galaxy S21, an S7 and a browser on the public relay, once the browser had gone for good:
+
+- Each read of `Strand.Member` or `Strand.Manager` on the S21 took about 4.1 s, and other reads waited behind it. The `App` tables answered in about 5 ms. These tables are tagged `"optimystic.offline" = 'network'`, so a read always tries the network first. Optimystic gives a connection attempt 3 s by default, which probably explains most of the wait. The simulation does not show the delay, even on the public relay, and the reason is not known.
+- The app now reads membership in the background for its screens (`ScoreStrand.membership`). It was not enough. With the browser gone and the S7 present, saving one score kept the pad open for 39 s, and with both gone longer still. The schema's own rules probably cause the rest, since they read `Strand.Member` for each score.
+- A new browser could not join within 90 s while one of the three was gone. The cause was not found.
+
 ## Order
 
 The first two tests and the QR code should happen before much UI is built. The large test should happen before Feedback is built.
@@ -110,5 +128,6 @@ Candidates to raise with the Sereus project. None has been filed.
 5. **A compact invitation for QR codes.**
 6. **NativeScript support** for direct connections, secure key storage and iOS.
 7. **Safari and Firefox testing.**
-8. **Several people joining at the same moment.** See the trial results above. This matters most to Score.
+8. **Several people joining at the same moment.** See the trial results above.
 9. **Invitations that make the newcomer a manager.** Score needs a claim table and a second step, which waits until a manager's app is open.
+10. **Membership reads that don't wait for people who are gone.** See [When someone disappears](#when-someone-disappears). For example: remember for a while that a member can't be reached, or let a constraint read the membership this device already holds. This now matters most to Score, with request 8.

@@ -1,27 +1,6 @@
-# Navigation Spec
+# Web navigation
 
-Purpose: define navigation structure, deep links, and route options for this **target**.
+Every address follows the `#`, so one file serves the whole app: see [the screens](screens/index.md). The back arrow goes up one level, and the browser's own back button works as usual.
 
-## Sitemap
-
-- HOME Tab
-  - ItemList (root)
-  - ItemDetail (push from ItemList)
-- SETTINGS Tab
-  - UserProfile (push)
-
-## Deep Links
-
-- Scheme: `myapp://`
-- Pattern: `myapp://screen/<Route>?variant=<name>&...`
-
-## Route Options
-
-- ItemDetail: title "Item"
-- ItemList: title "Items"
-- UserProfile: title "Profile"
-
-## Notes
-
-- Keep this spec human-readable and user-observable.
-- This spec overrides any AI-generated navigation consolidation.
+- **Invitations:** `<app address>#<invitation>`. The invitation is moved into the tab's session storage and the address becomes `#/join`, so that it stays out of the history.
+- **Samples:** `?sample=<name>#/`, with `&as=<player>`, in development and test builds only.
