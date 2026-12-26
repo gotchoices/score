@@ -39,7 +39,7 @@ Done in Node and with throwaway screens, before building much UI.
 - [ ] QR code density: read from a screenshot, not yet by a phone's camera
 - [ ] Safari on iPhone
 - [x] Phones only, with a relay
-- [ ] iPhone, or its simulator
+- [ ] iPhone, or its simulator: the app starts in the simulator; joining a strand is not tested
 
 ### 5. Regular scoring
 - [x] Create, join and name a strand (mobile)

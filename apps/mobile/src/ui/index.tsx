@@ -34,7 +34,7 @@ export function Page({ children, footer }: { children: React.ReactNode; footer?:
     <KeyboardAvoidingView behavior="padding" keyboardVerticalOffset={headerHeight} style={[styles.fill, { backgroundColor: c.background }]}>
       <ScrollView
         style={styles.fill}
-        contentContainerStyle={[styles.page, { paddingBottom: footer ? 16 : 16 + insets.bottom }]}
+        contentContainerStyle={[styles.page, { paddingTop: headerHeight ? 16 : 16 + insets.top, paddingBottom: footer ? 16 : 16 + insets.bottom }]}
         keyboardShouldPersistTaps="handled"
       >
         {children}
