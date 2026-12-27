@@ -34,7 +34,7 @@ export async function startRelay(host = '127.0.0.1', port = 0, seed?: Uint8Array
     connectionGater: { denyDialMultiaddr: () => false },
     services: {
       identify: identify(),
-      relay: circuitRelayServer({ reservations: { applyDefaultLimit: false } }),
+      relay: circuitRelayServer({ reservations: { applyDefaultLimit: false, maxReservations: 1000 } }),
     },
   });
   const addr = relay.getMultiaddrs().map(String).find(a => a.includes('/ws'));

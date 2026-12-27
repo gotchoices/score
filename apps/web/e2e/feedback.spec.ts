@@ -60,13 +60,13 @@ test('the teacher adds, rewords and closes a topic', async ({ page }) => {
 test('the presentation view shows only what is picked, and names only when asked', async ({ page }) => {
   await openClass(page, 'rivera');
   await page.locator('header a.wide').click();
-  await page.getByLabel('Did you do the reading?').check();
+  await page.getByRole('checkbox', { name: 'Did you do the reading?' }).check();
   await page.getByRole('button', { name: 'Presentation view' }).click();
   await expect(topic(page, 'Did you do the reading?')).toBeVisible();
   await expect(page.getByRole('region')).toHaveCount(1);
   await expect(page.locator('main')).not.toContainText('Diego');
   await page.getByRole('button', { name: 'Choose topics' }).click();
-  await page.getByLabel('How is the pace?').check();
+  await page.getByRole('checkbox', { name: 'How is the pace?' }).check();
   await page.getByLabel('Show names').check();
   await page.getByRole('button', { name: 'Presentation view' }).click();
   await expect(page.locator('main')).toContainText('Diego');
