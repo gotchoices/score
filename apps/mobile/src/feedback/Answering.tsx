@@ -14,19 +14,21 @@ export function Answering({ view, unsent, onAnswer }: {
   view: TopicView; unsent: boolean; onAnswer: (value: number, comment?: string) => Promise<unknown>;
 }) {
   const c = useColors();
-  const [busy, setBusy] = useState(false);
+  /** The answer being saved, which can take seconds on an old phone. It shows as chosen meanwhile. */
+  const [saving, setSaving] = useState<number | null>(null);
+  const busy = saving !== null;
   const [raising, setRaising] = useState(false);
   const [comment, setComment] = useState('');
   const { topic, mine, canAnswer } = view;
   const size = answerCount(topic);
   const labels = answerLabels(topic, size);
-  const chosen = mine?.counts ? mine.value : null;
+  const chosen = saving ?? (mine?.counts ? mine.value : null);
 
   const send = async (value: number, text?: string) => {
     if (busy) return;
     if (topic.oneTime && !(await confirm(t.final, t.finalBody(labels[value] ?? ''), t.give))) return;
-    setBusy(true);
-    try { await onAnswer(value, text); } finally { setBusy(false); }
+    setSaving(value);
+    try { await onAnswer(value, text); } finally { setSaving(null); }
   };
   const pending = unsent ? <Txt tone="small" muted>↑ {t.unsent}</Txt> : null;
 

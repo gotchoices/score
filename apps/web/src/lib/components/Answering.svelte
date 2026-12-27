@@ -9,9 +9,11 @@
   const topic = $derived(view.topic);
   const mine = $derived(view.mine);
   const labels = $derived(answerLabels(topic, answerCount(topic)));
-  const chosen = $derived(mine?.counts ? mine.value : null);
   const across = $derived(topic.kind === 'scale' || topic.kind === 'yesno');
-  let busy = $state(false);
+  /** The answer being saved. It shows as chosen meanwhile. */
+  let saving = $state<number | null>(null);
+  const busy = $derived(saving !== null);
+  const chosen = $derived(saving ?? (mine?.counts ? mine.value : null));
   let raising = $state(false);
   let comment = $state('');
   const timeText = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
@@ -19,8 +21,8 @@
   const send = async (value: number, text?: string) => {
     if (busy) return;
     if (topic.oneTime && !(await confirm(t.final, t.finalBody(labels[value] ?? ''), t.give))) return;
-    busy = true;
-    try { await onanswer(value, text); } finally { busy = false; }
+    saving = value;
+    try { await onanswer(value, text); } finally { saving = null; }
   };
   const raise = async (event: SubmitEvent) => {
     event.preventDefault();

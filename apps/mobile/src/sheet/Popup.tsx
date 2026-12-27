@@ -1,16 +1,16 @@
 import { strings } from '@score/resources';
 import React from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { KeyboardAvoidingView, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Txt, useColors } from '../ui';
 
-/** A panel that slides up from the bottom, within reach of a thumb. */
+/** A panel that slides up from the bottom, within reach of a thumb. It stays above the keyboard. */
 export function Popup({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
   const c = useColors();
   const insets = useSafeAreaInsets();
   return (
     <Modal transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent navigationBarTranslucent>
-      <View style={styles.fill}>
+      <KeyboardAvoidingView behavior="padding" style={styles.fill}>
         <Pressable style={[styles.scrim, { backgroundColor: c.scrim }]} onPress={onClose} accessibilityLabel={strings.common.close} accessibilityRole="button" />
         <View style={[styles.panel, { backgroundColor: c.background }]} accessibilityViewIsModal>
           <ScrollView contentContainerStyle={[styles.content, { paddingBottom: 16 + insets.bottom }]} keyboardShouldPersistTaps="handled">
@@ -21,7 +21,7 @@ export function Popup({ title, onClose, children }: { title: string; onClose: ()
             {children}
           </ScrollView>
         </View>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }
