@@ -72,7 +72,7 @@ Done in Node and with throwaway screens, before building much UI.
 ### 7. Feedback
 - [x] Load test with 30 people, simulated on one computer ([results](Sereus.md#large-groups))
 - [ ] Load test with real phones, and with more than 30
-- [ ] Check that the public relay has room for a class: two places for each person, where libp2p's default is 15 in all
+- [ ] Check that the public relay has room for a class: two places for each person. Sereus’s standalone relay has 500, but takes only 5 new connections a second from one address
 - [x] Topics and answers (mobile and web), tested with sample data and on a live strand of two computers
 - [x] Anonymous topics
 - [x] Live totals for the presenter, and topics in the presentation view (web)
