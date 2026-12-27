@@ -401,6 +401,7 @@ export function createLiveModel(host: NodeHost, store: TextStore, defaultRelay: 
   }
 
   let starting: Promise<void> | null = null;
+  let loadingSecrets: Promise<void> | null = null;
 
   const model: ScoreModel = {
     load,
@@ -410,6 +411,9 @@ export function createLiveModel(host: NodeHost, store: TextStore, defaultRelay: 
         wire();
         if (status.node === 'failed') refreshStatus({ node: 'starting' });
         try {
+          // Before any strand opens, so that an anonymous answer is known to be this person's.
+          loadingSecrets ??= records.loadSecrets().catch(error => { loadingSecrets = null; throw error; });
+          await loadingSecrets;
           await host.start();
         } catch (error) {
           refreshStatus({ node: 'failed', error: messageOf(error) });

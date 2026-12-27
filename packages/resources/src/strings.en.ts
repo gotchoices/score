@@ -151,7 +151,7 @@ export const strings = {
     anonymousTitle: 'Names are not recorded',
     anonymousBody: 'Your answer is saved without your name. In a small group people may still guess, and a comment can give away who wrote it. Totals are held back until 3 people have answered.',
     count: (n: number) => (n ? count(n, 'answer', 'answers') : 'No answers yet'),
-    tooFew: (n: number, needed: number) => `${count(n, 'answer', 'answers')} so far. Results appear at ${needed}.`,
+    tooFew: (n: number, needed: number) => `${n ? `${count(n, 'answer', 'answers')} so far` : 'No answers yet'}. Results appear at ${needed}.`,
     answerFirst: 'You will see the results once you answer.',
     final: 'This answer is final', finalBody: (answer: string) => `“${answer}” can’t be changed once you give it.`, give: 'Give this answer',
     yours: (answer: string) => `Your answer: ${answer}`, yourAnswer: 'Your answer', until: (time: string) => `Counts until ${time}`, faded: 'Your answer no longer counts. Give it again if it still holds.',

@@ -40,16 +40,21 @@ export class DeviceRecords {
 
   private storeFor(name: keyof Records): TextStore { return name === 'answerKeys' ? this.secrets : this.store; }
 
+  /** Reads everything but the secrets. */
   async load(): Promise<void> {
-    const read = async <K extends keyof Records>(name: K): Promise<void> => {
-      const text = await this.storeFor(name).get(KEYS[name]);
-      if (!text) return;
-      try {
-        const value = JSON.parse(text) as Records[K];
-        if (value && typeof value === 'object' && Array.isArray(value) === Array.isArray(EMPTY[name])) this.values[name] = value;
-      } catch { /* unreadable, so start again */ }
-    };
-    await Promise.all((Object.keys(KEYS) as (keyof Records)[]).map(read));
+    await Promise.all((Object.keys(KEYS) as (keyof Records)[]).filter(name => name !== 'answerKeys').map(name => this.read(name)));
+  }
+
+  /** Reads the secrets. Apart from the rest, since a device's secure storage can be slow, or refuse. */
+  loadSecrets(): Promise<void> { return this.read('answerKeys'); }
+
+  private async read<K extends keyof Records>(name: K): Promise<void> {
+    const text = await this.storeFor(name).get(KEYS[name]);
+    if (!text) return;
+    try {
+      const value = JSON.parse(text) as Records[K];
+      if (value && typeof value === 'object' && Array.isArray(value) === Array.isArray(EMPTY[name])) this.values[name] = value;
+    } catch { /* unreadable, so start again */ }
   }
 
   get<K extends keyof Records>(name: K): Records[K] { return this.values[name]; }
