@@ -114,6 +114,10 @@ export interface ScoreModel {
   /** Only the member who started the strand can make invitations. */
   canInvite(strandId: string): boolean;
   invite(strandId: string, kind?: InvitationKind): Promise<Result<Invitation>>;
+  /** The member invitation last made for a strand, while it can still be used and names this person's cadrons. */
+  invitation(strandId: string): Invitation | null;
+  /** One of this person's cadrons can let people in with this invitation, so this device may be closed. */
+  answeredElsewhere(invitation: Invitation): Promise<boolean>;
   makeManager(strandId: string, memberKey: string): Promise<Result>;
   removeMember(strandId: string, memberKey: string): Promise<Result>;
   /** Takes this person off the strand and forgets it here. */

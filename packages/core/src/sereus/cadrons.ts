@@ -1,5 +1,5 @@
 import { type CadreError, dialsOverTls, suggestedName } from '@serfab/cadre-client';
-import { type CadreHost, createCadreClient } from '@serfab/cadre-client/sereus';
+import type { CadreClient } from '@serfab/cadre-client/sereus';
 import type { CadronErrorKind, CadronResult, ScoreModel } from '../app/score-model.js';
 
 const kindOf = ({ kind, reason }: CadreError): CadronErrorKind => {
@@ -12,9 +12,8 @@ const failed = (error: CadreError): CadronResult<never> => ({ ok: false, kind: k
 const hostOf = (addresses: readonly string[]): string | null =>
   suggestedName({ addresses }) ?? addresses.map(a => /^\/(?:ip4|ip6|dns4|dns6|dns)\/([^/]+)/.exec(a)?.[1]).find(h => h) ?? null;
 
-/** The person's own machines. The codes hold a secret, so they are never logged. */
-export function cadronsOf(host: CadreHost): Pick<ScoreModel, 'cadrons' | 'inspectCadron' | 'addCadron' | 'removeCadron'> {
-  const { cadre } = createCadreClient(host);
+/** The person's own machines. The codes hold a secret, so they are never logged. `onChange`: a cadron was added or removed. */
+export function cadronsOf({ cadre }: Pick<CadreClient, 'cadre'>, onChange: () => void): Pick<ScoreModel, 'cadrons' | 'inspectCadron' | 'addCadron' | 'removeCadron'> {
   return {
     async cadrons() {
       const status = await cadre.status();
@@ -33,11 +32,15 @@ export function cadronsOf(host: CadreHost): Pick<ScoreModel, 'cadrons' | 'inspec
     },
     async addCadron(code) {
       const claimed = await cadre.claimNode(code.trim());
-      return claimed.ok ? { ok: true, value: undefined } : failed(claimed.error);
+      if (!claimed.ok) return failed(claimed.error);
+      onChange();
+      return { ok: true, value: undefined };
     },
     async removeCadron(id) {
       const removed = await cadre.removeMachine(id);
-      return removed.ok ? { ok: true, value: undefined } : failed(removed.error);
+      if (!removed.ok) return failed(removed.error);
+      onChange();
+      return { ok: true, value: undefined };
     },
   };
 }

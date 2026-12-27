@@ -1,11 +1,6 @@
-<script lang="ts" module>
-  import type { Invitation, InvitationKind } from '@score/core';
-  /** The member invitation last made for each strand, so that reopening the page shows the same code. */
-  const current = new Map<string, Invitation>();
-</script>
-
 <script lang="ts">
   import { page } from '$app/state';
+  import type { Invitation, InvitationKind } from '@score/core';
   import { strings } from '@score/resources';
   import QRCode from 'qrcode';
   import { untrack } from 'svelte';
@@ -25,7 +20,7 @@
   let copied = $state(false);
   let code = $state('');
   const connected = $derived(live().status().connected);
-  const invitation = $derived(made[kind] ?? (kind === 'member' ? current.get(id) : undefined));
+  const invitation = $derived(made[kind] ?? (kind === 'member' ? live().invitation(id) ?? undefined : undefined));
   const usable = $derived(!!invitation && new Date(invitation.expiresAt).getTime() > Date.now());
 
   const make = async () => {
@@ -34,7 +29,6 @@
     const result = await live().invite(id, wanted);
     if (result.ok) {
       made = { ...made, [wanted]: result.value };
-      if (wanted === 'member') current.set(id, result.value);
     } else console.warn(`[score] invite: ${result.error.message}`);
     phase = result.ok ? 'idle' : 'failed';
   };
@@ -49,6 +43,18 @@
     // Always dark on white: many scanners can't read an inverted code.
     if (link) void QRCode.toString(link, { type: 'svg', errorCorrectionLevel: 'L', margin: 2 }).then(svg => { code = svg; });
   });
+  const READY_MS = 3000;
+  let ready = $state(false);
+  $effect(() => {
+    const shown = invitation;
+    ready = false;
+    if (!shown) return;
+    let current = true;
+    const ask = async () => { const answer = await live().answeredElsewhere(shown); if (current) ready = answer; };
+    void ask();
+    const timer = setInterval(() => { void ask(); }, READY_MS);
+    return () => { current = false; clearInterval(timer); };
+  });
   const copy = async () => { await navigator.clipboard.writeText(invitation!.link); copied = true; };
 </script>
 
@@ -61,7 +67,7 @@
   {#if usable && invitation}
     <p class="center">{kind === 'member' ? strings.invite.body : strings.invite.managerBody}</p>
     <div class="code" role="img" aria-label={strings.invite.code}>{@html code}</div>
-    <p class="muted small center">{strings.invite.expires(dateText(invitation.expiresAt))}<br />{strings.invite.keepOpen}</p>
+    <p class="muted small center">{strings.invite.expires(dateText(invitation.expiresAt))}<br />{ready && kind === 'member' ? strings.invite.mayClose : strings.invite.keepOpen}</p>
     <button class="button primary" type="button" onclick={copy}>{copied ? strings.web.copied : strings.web.copy}</button>
     <button class="button plain" type="button" disabled={!connected || phase === 'making'} onclick={again}>{strings.invite.renew}</button>
   {:else if phase === 'making'}<p class="muted center" aria-live="polite">{strings.invite.making}</p>

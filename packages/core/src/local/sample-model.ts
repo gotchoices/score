@@ -88,6 +88,8 @@ export async function createSampleModel(options: SampleOptions = {}): Promise<Sc
     invite: async (_id, kind = 'member') => ok({
       kind, link: buildInviteLink(SAMPLE_INVITATION, 'Friends Rummy Group', kind === 'manager' ? 'k'.repeat(43) : undefined), expiresAt: new Date(Date.now() + 86_400_000).toISOString(),
     }),
+    invitation: () => null,
+    answeredElsewhere: async () => cadrons.length > 0,
     makeManager: () => only('Not available with sample data'),
     removeMember: () => only('Not available with sample data'),
     async leave(id) {

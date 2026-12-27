@@ -11,9 +11,10 @@ import {
   type ScoreModel, type StrandSummary, type Unsent,
 } from '../app/score-model.js';
 import { DeviceRecords, type KnownStrand, type TextStore } from '../app/store.js';
-import { buildInviteLink, type InviteLink } from '../protocol/invite-link.js';
+import { buildInviteLink, type InviteLink, parseInviteLink } from '../protocol/invite-link.js';
 import { newId } from '../protocol/new-id.js';
 import { foundScoreStrand, getScoreSAppConfig, inviteToStrand, leaveMembership, promote, SCORE_SAPP_ID } from './index.js';
+import { createCadreClient } from '@serfab/cadre-client/sereus';
 import { cadronsOf } from './cadrons.js';
 import type { NodeHost } from './node-host.js';
 
@@ -47,6 +48,9 @@ interface OpenStrand {
 export function createLiveModel(host: NodeHost, store: TextStore, defaultRelay: string): ScoreModel {
   const records = new DeviceRecords(store);
   const listeners = new Listeners();
+  const cadre = createCadreClient(host.cadre);
+  /** Member invitations by strand. Each names the cadrons there were when it was made. */
+  const invitations = new Map<string, Invitation>();
   const open = new Map<string, OpenStrand>();
   const failed = new Set<string>();
   const attaching = new Map<string, Promise<void>>();
@@ -487,10 +491,21 @@ export function createLiveModel(host: NodeHost, store: TextStore, defaultRelay: 
         if (!(await drained(strandId)) && managerKey) return fail('failed', 'The invitation could not be sent yet');
         const invitation = await inviteToStrand(requireNode(), strandId, { uses: managerKey ? 1 : INVITATION_USES, expiresInMs });
         const name = records.get('strands').find(s => s.id === strandId)?.name;
-        return ok({ kind, link: buildInviteLink(invitation, name, managerKey), expiresAt });
+        const made: Invitation = { kind, link: buildInviteLink(invitation, name, managerKey), expiresAt };
+        if (kind === 'member') invitations.set(strandId, made);
+        return ok(made);
       } catch (error) {
         return refusal(error);
       }
+    },
+
+    invitation(strandId) {
+      const made = invitations.get(strandId);
+      return made && new Date(made.expiresAt).getTime() > Date.now() ? made : null;
+    },
+    async answeredElsewhere({ link }) {
+      const text = parseInviteLink(link)?.invitation;
+      return !!text && (await cadre.invitations.readiness(text))?.state === 'ready';
     },
 
     makeManager: (strandId, memberKey) => membership(strandId, node => promote(node, strandId, memberKey)),
@@ -544,7 +559,7 @@ export function createLiveModel(host: NodeHost, store: TextStore, defaultRelay: 
       listeners.notify();
     },
 
-    ...cadronsOf(host.cadre),
+    ...cadronsOf(cadre, () => { invitations.clear(); listeners.notify(); }),
 
     relay: () => host.relays()[0] ?? defaultRelay,
     defaultRelay,

@@ -14,7 +14,7 @@ Testing and improving Sereus is one of Score's goals. This document lists what S
 
 | Limit | Effect on Score |
 |---|---|
-| Phones and browser tabs can't accept connections | A relay is needed, even for a table of friends |
+| Phones and browser tabs can't accept connections | A strand needs a relay, or one [always-on machine](#a-cadron-instead-of-a-relay) that can be reached |
 | The inviter must be reachable while others join | The creator keeps the app open, or has an always-on machine |
 | Joining can't also make someone a manager | Manager invitations finish in a second step |
 | Only the founding party can make a shareable invitation | Other managers can't show the QR code |
@@ -109,9 +109,35 @@ So a change needs more than half of the group. The queue keeps each score on the
 
 **On phones it is much worse.** With a Galaxy S21, an S7 and a browser on the public relay, once the browser had gone for good:
 
-- Each read of `Strand.Member` or `Strand.Manager` on the S21 took about 4.1 s, and other reads waited behind it. The `App` tables answered in about 5 ms. These tables are tagged `"optimystic.offline" = 'network'`, so a read always tries the network first. Optimystic gives a connection attempt 3 s by default, which probably explains most of the wait. The simulation does not show the delay, even on the public relay, and the reason is not known.
+- Each read of `Strand.Member` or `Strand.Manager` on the S21 took about 4.1 s, and other reads waited behind it. The `App` tables answered in about 5 ms. These tables are tagged `"optimystic.offline" = 'network'`, so a read always tries the network first. The cause is not confirmed. Optimystic waits 3.5 s before it retries a read that a member left unanswered, which fits the figure. The simulation does not show the delay, even on the public relay, and the reason is not known.
 - The app now reads membership in the background for its screens (`ScoreStrand.membership`). It was not enough. With the browser gone and the S7 present, saving one score kept the pad open for 39 s, and with both gone longer still. The schema's own rules probably cause the rest, since they read `Strand.Member` for each score.
 - A new browser could not join within 90 s while one of the three was gone. The cause was not found.
+
+## A cadron instead of a relay
+
+A **cadron** is one of a person's own machines. An always-on one that others can reach replaces the relay: invitations name it, it lets people in, and it holds a copy of every strand its owner is in. `cadron.live.test.ts` shows this with nobody else reachable and no relay at all. A strand is started, a cadron added afterwards, and a second person joins and scores. The founder's device then stops, and a third person can still join and see the scores.
+
+Measured on 2026-12-26 on a Mac, each person a process, the cadron being Sereus's own `cadre` program:
+
+| No relay, one cadron | Result |
+|---|---|
+| Adding the cadron | 6 to 9 s |
+| First person joins | 9 to 15 s, just after the cadron was added; those after them 1 to 8 s |
+| Scores reach everyone, 2 to 3 people | 5 to 11 s |
+| The same with 4 people | 14 to 36 s for the first round, then 4 to 10 s |
+| One of two, or two of three, leave | The one who is left carries on, and scores are accepted within 1 s |
+| Someone new after that | Joins in 1 to 4 s |
+
+Without the cadron, the last two rows fail. Delivery is slower than through a relay, where 4 people took about 3.5 s.
+
+## Later: phones and a relay only
+
+The aim for now is a strand with a reachable cadron, usually its creator's. Working well with nothing but phones and a relay is a separate, later project. It needs:
+
+- Scoring and joining when half of a small group is away. A change needs more than half of the devices.
+- Fast reads on phones after someone disappears.
+- **Direct connections between phones.** Sereus supports them over WebRTC, but Score hasn't turned them on. Chat tried them in November 2026: joining failed wherever a direct route couldn't be made. That is a fault to find, not a reason to avoid them.
+- A game on one Wi-Fi network with no internet.
 
 ## Order
 

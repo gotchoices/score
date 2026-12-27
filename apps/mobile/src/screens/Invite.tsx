@@ -7,8 +7,7 @@ import { confirm, useModel, useStrandData } from '../model';
 import type { ScreenProps } from '../navigation/types';
 import { Banner, Button, Busy, Choices, dateText, Page, Txt } from '../ui';
 
-/** The member invitation last made for each strand, so that reopening the screen shows the same code. */
-const current = new Map<string, Invitation>();
+const READY_MS = 3000;
 
 export function Invite({ route }: ScreenProps<'Invite'>) {
   const { strandId } = route.params;
@@ -16,7 +15,7 @@ export function Invite({ route }: ScreenProps<'Invite'>) {
   const { connected } = model.status();
   const { width, height } = useWindowDimensions();
   const [kind, setKind] = useState<InvitationKind>('member');
-  const [forMembers, setForMembers] = useState(current.get(strandId));
+  const [forMembers, setForMembers] = useState(() => model.invitation(strandId) ?? undefined);
   const [forManager, setForManager] = useState<Invitation>();
   const invitation = kind === 'member' ? forMembers : forManager;
   const [state, setState] = useState<'idle' | 'making' | 'failed'>('idle');
@@ -30,10 +29,7 @@ export function Invite({ route }: ScreenProps<'Invite'>) {
   const make = useCallback(async () => {
     setState('making');
     const made = await model.invite(strandId, kind);
-    if (made.ok && kind === 'member') {
-      current.set(strandId, made.value);
-      setForMembers(made.value);
-    } else if (made.ok) setForManager(made.value);
+    if (made.ok) (kind === 'member' ? setForMembers : setForManager)(made.value);
     else console.warn(`[score] invite: ${made.error.message}`);
     setState(made.ok ? 'idle' : 'failed');
   }, [model, strandId, kind]);
@@ -43,6 +39,17 @@ export function Invite({ route }: ScreenProps<'Invite'>) {
   useEffect(() => {
     if (kind === 'member' && connected && (!invitation || expired) && state === 'idle') void make();
   }, [kind, connected, invitation, expired, state, make]);
+
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    setReady(false);
+    if (!invitation) return undefined;
+    let current = true;
+    const ask = async () => { const answer = await model.answeredElsewhere(invitation); if (current) setReady(answer); };
+    ask().catch(() => undefined);
+    const timer = setInterval(() => { ask().catch(() => undefined); }, READY_MS);
+    return () => { current = false; clearInterval(timer); };
+  }, [model, invitation]);
 
   const size = Math.min(width - 72, height * 0.55, 420);
   return (
@@ -64,7 +71,7 @@ export function Invite({ route }: ScreenProps<'Invite'>) {
             <QRCode value={invitation.link} size={size} ecl="L" backgroundColor="#ffffff" color="#000000" />
           </View>
           <Txt tone="small" muted center>{strings.invite.expires(dateText(invitation.expiresAt))}</Txt>
-          <Txt tone="small" muted center>{strings.invite.keepOpen}</Txt>
+          <Txt tone="small" muted center>{ready && kind === 'member' ? strings.invite.mayClose : strings.invite.keepOpen}</Txt>
         </>
       ) : state === 'making' ? <Busy text={strings.invite.making} /> : kind === 'manager' ? (
         <>

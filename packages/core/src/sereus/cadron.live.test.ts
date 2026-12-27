@@ -51,9 +51,13 @@ describe.skipIf(!CLI)('a strand looked after by a cadron, without a relay', () =
     const created = await ann.createStrand('Friends Rummy Group');
     if (!created.ok) throw new Error(created.error.message);
     strandId = created.value;
+    // An invitation from before the cadron can only be answered here, so it isn't offered again.
+    const early = await ann.invite(strandId);
+    if (early.ok) expect(ann.invitation(strandId)).toEqual(early.value);
     expect(await ann.inspectCadron('nonsense')).toMatchObject({ ok: false, kind: 'not-a-code' });
     expect(await ann.inspectCadron(cadron.code)).toMatchObject({ ok: true, value: { host: '127.0.0.1', anywhere: false } });
     expect(await ann.addCadron(cadron.code)).toEqual({ ok: true, value: undefined });
+    expect(ann.invitation(strandId)).toBeNull();
     await until(async () => {
       const list = await ann.cadrons();
       return list.ok && list.value.length === 1 && list.value[0]!.connected;
@@ -67,6 +71,7 @@ describe.skipIf(!CLI)('a strand looked after by a cadron, without a relay', () =
     const invited = await ann.invite(strandId);
     if (!invited.ok) throw new Error(invited.error.message);
     link = invited.value.link;
+    await until(() => ann.answeredElsewhere(invited.value), 'the cadron to be able to let people in');
     const bob = await join('Bob', link);
     const made = await ann.strand(strandId)!.createRegular('Rummy', { win: 'low' });
     if (!made.ok) throw new Error(made.error.message);

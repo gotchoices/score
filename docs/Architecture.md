@@ -46,7 +46,7 @@ As in Chat, each app keeps its own lockfile and links to the built packages. Yar
 
 | Part | Choice | Reason |
 |---|---|---|
-| Mobile | React Native, bare | Chat and Taleus already run Sereus on it. It has working iOS support and secure key storage. Direct connections exist in Sereus but Chat keeps them off, so same-Wi-Fi play without a relay is not proven. |
+| Mobile | React Native, bare | Chat and Taleus already run Sereus on it. It has working iOS support and secure key storage. Direct connections between phones exist in Sereus, and trying them is a [later project](Sereus.md#later-phones-and-a-relay-only). |
 | Web | SvelteKit | Used by Health and Bonum |
 | Data | Quereus on a Sereus strand | The purpose of the project |
 

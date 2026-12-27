@@ -85,7 +85,7 @@ export const strings = {
     offline: 'Nobody can join until this device is connected.', failed: "Couldn't make an invitation. Check your connection.",
     joined: 'On the strand', notCancelled: 'Closing this screen doesn’t cancel a code or link that someone already has.',
     onlyCreator: 'Only the person who started this strand can invite people for now.',
-    keepOpen: 'Keep this screen open while people join.',
+    keepOpen: 'Keep this screen open while people join.', mayClose: 'Your cadron can let people in, so you don’t need to keep this open.',
     code: 'QR code of the invitation',
   },
   members: {

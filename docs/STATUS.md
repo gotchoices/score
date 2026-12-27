@@ -59,6 +59,7 @@ Done in Node and with throwaway screens, before building much UI.
 ### 6. Trust and housekeeping
 - [x] Verification (mobile)
 - [x] Photo proof
+- [x] Add and remove an always-on cadron (mobile and web)
 - [x] Remove, restore and delete activities (mobile)
 - [x] Managers: remove members, promote (mobile)
 - [x] Manager invitations
@@ -92,6 +93,7 @@ None of these blocks setup. Each story also lists its own under "Open", with a s
 
 ## Future ideas
 
+- **Phones and a relay only:** make strands work well with no always-on machine ([what it needs](Sereus.md#later-phones-and-a-relay-only)). Deferred until strands with a cadron work well.
 - **Teams or partnerships,** either as an option in regular scoring or as a new activity type. A player could stand for a team.
 - **Results across activities,** such as season standings or win counts.
 - **Trend chart** for continuous feedback topics.
