@@ -6,6 +6,7 @@ import { identify } from '@libp2p/identify';
 import { webSockets } from '@libp2p/websockets';
 import { memoryNodeStorage, type OpenNodeStorage } from '@optimystic/db-p2p';
 import { FileKVStore } from '@optimystic/db-p2p-storage-fs';
+import { CONNECTIONS } from '@score/core/sereus';
 import type { NodeHost } from '../sereus/node-host.js';
 import { CadreNode, InMemoryKeyStore, resolveStunServers } from '@serfab/cadre-core';
 import { runOwnerGenesis, webrtcListenAddrs } from '@serfab/cadre-core/edge-node';
@@ -17,7 +18,6 @@ import { join } from 'node:path';
 
 /** Limits on new connections, which libp2p counts per host. Everybody behind one relay or router is one host. */
 const roomy = { inboundConnectionThreshold: 100, maxIncomingPendingConnections: 100 };
-const roomyFor = (who: 'relay' | 'people'): boolean => (process.env['ROOMY'] ?? '').includes(who);
 
 /**
  * A circuit relay in this process, over WebSockets. `host` is the address of this computer that parties
@@ -30,7 +30,7 @@ export async function startRelay(host = '127.0.0.1', port = 0, seed?: Uint8Array
     transports: [webSockets()],
     connectionEncrypters: [noise()],
     streamMuxers: [yamux()],
-    ...(roomyFor('relay') ? { connectionManager: roomy } : {}),
+    ...(process.env['ROOMY'] === '1' ? { connectionManager: roomy } : {}),
     connectionGater: { denyDialMultiaddr: () => false },
     services: {
       identify: identify(),
@@ -75,7 +75,7 @@ export async function startParty(
       relayAddrs,
       requireRelay: false,
       ...(process.env['LINK_MS'] ? { linkRoundTripMs: Number(process.env['LINK_MS']) } : {}),
-      ...(roomyFor('people') ? { connectionCounts: roomy } : {}),
+      connectionCounts: CONNECTIONS,
       ...(process.env['COHORT_MS'] ? { cohortQueryTimeoutMs: Number(process.env['COHORT_MS']) } : {}),
       connectionGater: { denyDialMultiaddr: () => false },
     },

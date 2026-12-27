@@ -3,7 +3,7 @@ import { webRTC, webRTCDirect } from '@libp2p/webrtc';
 import { webSockets } from '@libp2p/websockets';
 import { multiaddr } from '@multiformats/multiaddr';
 import { newId } from '@score/core';
-import { createLiveModel, type NodeHost, SCORE_SAPP_ID } from '@score/core/sereus';
+import { createLiveModel, forScore, type NodeHost } from '@score/core/sereus';
 import { edgeNodeHost } from '@serfab/cadre-client/sereus';
 import { resolveStunServers } from '@serfab/cadre-core';
 import { createEdgeNode, DEFAULT_EDGE_NODE_NAMES, type EdgeNodeOptions } from '@serfab/cadre-core/edge-node';
@@ -35,12 +35,7 @@ const edge = createEdgeNode({
   // No `listenAddrs`: as on the phones, nobody connects here directly, because that was not reliable (docs/Sereus.md).
   allowPrivateDial: true,
   dataVersion: '1',
-  configure: config => ({
-    ...config,
-    strandFilter: { mode: 'sAppId', sAppId: SCORE_SAPP_ID },
-    // Score's schema isn't signed yet, and Sereus would refuse it.
-    requireSignedSchemas: false,
-  }),
+  configure: forScore,
 });
 
 const restarted = new Set<() => void>();

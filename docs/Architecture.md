@@ -118,6 +118,11 @@ If the outcome of a write is unclear, the core reads the row before trying again
 
 Stores watch the tables they depend on and re-query when those change. Sereus's change notifications between devices stay off for now, because our trials and Chat's found them slower. Check this again with larger groups.
 
+A strand's database runs one query at a time, and on an old phone each can take 0.3 seconds. So `ReadCache` keeps what a screen read until one of that query's tables changes. Without it, every change made each open screen read everything again, and a save waited behind those reads for up to 40 seconds.
+
+- Screens read with `SignedRows.look`, which uses the cache. A write reads the row's revision with `read`, which doesn't.
+- Some changes arrive without a notification, so everything expires after 4 seconds, or later on a device where reading is slow.
+
 Scores are written in Sereus's offline mode, saved on the device first and sent in the background. Trials took 0.1 to 0.4 seconds on a phone that way, against 2 to 6 seconds when several people score at once ([more](Sereus.md#saving-scores)). The app marks a score until it has been sent.
 
 ## Data outside the strand

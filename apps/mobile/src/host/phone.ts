@@ -1,7 +1,7 @@
 import { multiaddr } from '@multiformats/multiaddr';
 import { LevelDB, LevelDBWriteBatch } from '@optimystic/rn-leveldb';
 import { newId } from '@score/core';
-import { type NodeHost, SCORE_SAPP_ID } from '@score/core/sereus';
+import { forScore, type NodeHost } from '@score/core/sereus';
 import { edgeNodeHost } from '@serfab/cadre-client/sereus';
 import { createBackgroundRunner, phoneNodeLifecycle } from '@serfab/cadre-rn/lifecycle';
 import { buildNoiseCrypto, DEFAULT_NOISE_CRYPTO_MODE } from '@serfab/cadre-rn/noise-crypto';
@@ -25,12 +25,7 @@ const phone = createPhoneNode({
   names: { storagePrefix: 'score-', nodeLocalDb: 'score-node', nodeLocalKvPrefix: 'node/' },
   dataVersion: '1',
   noiseCrypto: { build: buildNoiseCrypto, defaultMode: DEFAULT_NOISE_CRYPTO_MODE },
-  configure: config => ({
-    ...config,
-    strandFilter: { mode: 'sAppId', sAppId: SCORE_SAPP_ID },
-    // Score's schema isn't signed yet, and Sereus would refuse it.
-    requireSignedSchemas: false,
-  }),
+  configure: forScore,
 });
 
 const restarted = new Set<() => void>();

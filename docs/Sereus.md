@@ -25,13 +25,27 @@ Score has no server. Each group's data lives in a Sereus strand, held by its mem
 | By default each block of data is held by four devices | In a large strand, no phone holds everything, so sleeping phones matter more |
 | Change notifications are optional | They made joining and writing slower, so they are off |
 | Firefox and Safari are untested | iPhone browser use is a risk |
+| A device accepts 16 connections, and few new ones a second, unless told otherwise | Both apps raise this (`CONNECTIONS`); before that, a 17th person could not join |
+| Each person takes two places on a relay, one for the device and one for each strand | A relay needs room for the whole group. libp2p's own default is 15 places, enough for seven people |
 | Android 17 asks the user before an app may reach devices on the local network (iOS already does) | Same-Wi-Fi connections need a permission, with an explanation, and must fall back to the relay if refused |
 
 ## Joining
 
 An invitation is a link of about 630 characters, also shown as a QR code. It names the machines that can let people in. Joining takes a few seconds on a recent phone, and 10 to 20 on an old one.
 
-**Large groups should join a few seconds apart.** When several people join at the same moment, some can wait a minute or more, and with more than five members even one person joining alone can be slow. The app keeps trying by itself.
+**Large groups should join a few seconds apart.** When several people join at the same moment, some can wait a minute or more. The app keeps trying by itself.
+
+### Large groups
+
+`packages/core/scripts/class-trial.mjs` simulates a class on one computer, with a process for each person and a relay with plenty of room. Expect real phones to be slower. In one run, everyone joined and no answer was lost:
+
+| People | Joining, one at a time | Last answer arrives, all answering at once | Last answer sent, answering over 20 s |
+|---|---|---|---|
+| 10 | 2 s each | 9 s | 0.3 s |
+| 20 | 10 s each | 23 s | 0.6 s |
+| 30 | 13 s each | 80 s | 37 s |
+
+Sereus accepts one change to a table at a time. When two meet, one waits about 4 seconds before it tries again.
 
 ## Saving scores
 

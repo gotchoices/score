@@ -1,5 +1,5 @@
 import {
-  addManager, type CadreNode, generateStrandMemberKey, isStrandManager, leaveStrand, removeManager, type SAppConfig,
+  addManager, type CadreNode, type CadreNodeConfig, type ConnectionCounts, generateStrandMemberKey, isStrandManager, leaveStrand, removeManager, type SAppConfig,
   strandMemberKeyPair,
 } from '@serfab/cadre-core';
 import type { Database } from '@quereus/quereus';
@@ -21,6 +21,24 @@ export function getScoreSAppConfig(): SAppConfig {
     latencyHint: 'interactive',
   };
 }
+
+/**
+ * How many others a device will talk to. Sereus allows 16 unless told otherwise, so the 17th person could
+ * not join. It also takes few new connections a second from one address, and everyone behind a relay has
+ * the relay's.
+ */
+export const CONNECTIONS = {
+  maxConnections: 128, inboundConnectionThreshold: 100, maxIncomingPendingConnections: 100,
+} as const satisfies ConnectionCounts;
+
+/** What every app's node needs for Score. */
+export const forScore = (config: CadreNodeConfig): CadreNodeConfig => ({
+  ...config,
+  network: { ...config.network, connectionCounts: CONNECTIONS },
+  strandFilter: { mode: 'sAppId', sAppId: SCORE_SAPP_ID },
+  // Score's schema isn't signed yet, and Sereus would refuse it.
+  requireSignedSchemas: false,
+});
 
 /** A running strand's database and this party's own key for it. */
 async function attached(node: CadreNode, strandId: string): Promise<{ db: Database; me: Signer }> {

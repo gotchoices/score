@@ -70,11 +70,13 @@ Done in Node and with throwaway screens, before building much UI.
 - [x] Offline entry with unsent markers (mobile)
 
 ### 7. Feedback
-- [ ] Load test with 30 to 100 parties
+- [x] Load test with 30 people, simulated on one computer ([results](Sereus.md#large-groups))
+- [ ] Load test with real phones, and with more than 30
+- [ ] Check that the public relay has room for a class: two places for each person, where libp2p's default is 15 in all
 - [x] Topics and answers (mobile and web), tested with sample data and on a live strand of two computers
 - [x] Anonymous topics
 - [x] Live totals for the presenter, and topics in the presentation view (web)
-- [ ] Try it on phones, with several people
+- [x] Try it on phones: three people, through the public relay
 
 ### 8. Release preparation
 - [ ] Android release: test build published with the real key ([how](../apps/mobile/README.md#release)); not in a store
