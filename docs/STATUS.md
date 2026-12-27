@@ -1,6 +1,6 @@
 # Status
 
-**The Android app keeps score. People can start a strand, invite others, play, correct and verify scores, keep score for a stand-in, step away and leave. Three phones have played a round with no computer involved. The web app does the same, but can't be published until the relay accepts secure connections. When a player disappears, phones become very slow ([details](Sereus.md#when-someone-disappears)). Next: that, then faster joining.**
+**The Android app keeps score. People can start a strand, invite others, play, correct and verify scores, keep score for a stand-in, step away and leave. Three phones have played a round with no computer involved. The web app does the same, but can't be published until the relay accepts secure connections. It works best when the strand's creator has a [cadron](Sereus.md#a-cadron-instead-of-a-relay). Next: manual testing, and faster joining for groups.**
 
 ## Stages
 
@@ -34,8 +34,8 @@ Each stage ends with something that works. Releases can be cut after any stage f
 
 ### 4. Early Sereus trials
 Done in Node and with throwaway screens, before building much UI.
-- [x] Several parties join one strand and keep score ([results](Sereus.md#what-the-first-trials-showed))
-- [ ] Join time, and several people joining at once: too slow. The [cause](Sereus.md#why-joining-together-is-slow) is in Optimystic
+- [x] Several parties join one strand and keep score
+- [ ] Join time, and several people joining at once: too slow. It happens with Sereus alone, reported as [sereus #102](https://github.com/gotchoices/sereus/issues/102)
 - [x] Two Android phones join a strand and keep score with a computer
 - [ ] QR code density: read from a screenshot, not yet by a phone's camera
 - [ ] Safari on iPhone: WebKit on a computer works
@@ -94,7 +94,7 @@ None of these blocks setup. Each story also lists its own under "Open", with a s
 
 ## Future ideas
 
-- **Phones and a relay only:** make strands work well with no always-on machine ([what it needs](Sereus.md#later-phones-and-a-relay-only)). Deferred until strands with a cadron work well.
+- **Phones and a relay only:** make strands work well with no always-on machine ([what it needs](Sereus.md#phones-and-a-relay-only)). Deferred until strands with a cadron work well.
 - **Teams or partnerships,** either as an option in regular scoring or as a new activity type. A player could stand for a team.
 - **Results across activities,** such as season standings or win counts.
 - **Trend chart** for continuous feedback topics.

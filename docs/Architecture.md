@@ -46,7 +46,7 @@ As in Chat, each app keeps its own lockfile and links to the built packages. Yar
 
 | Part | Choice | Reason |
 |---|---|---|
-| Mobile | React Native, bare | Chat and Taleus already run Sereus on it. It has working iOS support and secure key storage. Direct connections between phones exist in Sereus, and trying them is a [later project](Sereus.md#later-phones-and-a-relay-only). |
+| Mobile | React Native, bare | Chat and Taleus already run Sereus on it. It has working iOS support and secure key storage. Direct connections between phones exist in Sereus, and trying them is a [later project](Sereus.md#phones-and-a-relay-only). |
 | Web | SvelteKit | Used by Health and Bonum |
 | Data | Quereus on a Sereus strand | The purpose of the project |
 
@@ -118,7 +118,7 @@ If the outcome of a write is unclear, the core reads the row before trying again
 
 Stores watch the tables they depend on and re-query when those change. Sereus's change notifications between devices stay off for now, because our trials and Chat's found them slower. Check this again with larger groups.
 
-Scores are written in Sereus's offline mode, saved on the device first and sent in the background. Trials took 0.1 to 0.4 seconds on a phone that way, against 2 to 6 seconds when several people score at once ([Sereus.md](Sereus.md#what-the-first-trials-showed)). The app marks a score until it has been sent.
+Scores are written in Sereus's offline mode, saved on the device first and sent in the background. Trials took 0.1 to 0.4 seconds on a phone that way, against 2 to 6 seconds when several people score at once ([more](Sereus.md#saving-scores)). The app marks a score until it has been sent.
 
 ## Data outside the strand
 

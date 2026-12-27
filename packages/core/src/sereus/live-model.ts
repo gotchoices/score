@@ -359,7 +359,7 @@ export function createLiveModel(host: NodeHost, store: TextStore, defaultRelay: 
 
     onStage('connecting');
     // When several people join together, a dial can time out or be told to wait. Neither uses up the
-    // invitation, so ask again (docs/Sereus.md, "What the first trials showed").
+    // invitation, so ask again (docs/Sereus.md, "Joining").
     const deadline = Date.now() + JOIN_PATIENCE_MS;
     let formed: Awaited<ReturnType<CadreNode['formStrand']>>;
     for (;;) {

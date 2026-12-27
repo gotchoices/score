@@ -129,7 +129,7 @@ An answer's `Value` is a whole number: 0 or 1 for yes/no and raised hand, and a 
 - both kinds of answer, and changing a one-time answer
 - deleting an activity before and after everyone had removed it
 
-A trial on a live strand, with three people, also passed ([Sereus.md](Sereus.md#what-the-first-trials-showed)).
+A trial on a live strand, with three people, also passed.
 
 Not checked yet:
 
@@ -138,6 +138,6 @@ Not checked yet:
 
 ## Known gaps
 
-- **Replaced keys.** If a member removes one of their machines from Sereus, their strand key is replaced. Their player still names the old key, so they could no longer enter scores. Nothing in the draft handles this. It affects only people with several machines; see [Sereus.md](Sereus.md#requests).
+- **Replaced keys.** If a member removes one of their machines from Sereus, their strand key is replaced. Their player still names the old key, so they could no longer enter scores. Nothing in the draft handles this. It affects only people with several machines.
 - **Removed members.** Their scores stay visible, and nobody can add to them.
 - **Times.** They are whatever the writer's device claims.
