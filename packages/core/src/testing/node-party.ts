@@ -14,6 +14,10 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+/** Limits on new connections, which libp2p counts per host. Everybody behind one relay or router is one host. */
+const roomy = { inboundConnectionThreshold: 100, maxIncomingPendingConnections: 100 };
+const roomyFor = (who: 'relay' | 'people'): boolean => (process.env['ROOMY'] ?? '').includes(who);
+
 /**
  * A circuit relay in this process, over WebSockets. `host` is the address of this computer that parties
  * use. With a `seed`, the relay has the same identity every time.
@@ -25,6 +29,7 @@ export async function startRelay(host = '127.0.0.1', port = 0, seed?: Uint8Array
     transports: [webSockets()],
     connectionEncrypters: [noise()],
     streamMuxers: [yamux()],
+    ...(roomyFor('relay') ? { connectionManager: roomy } : {}),
     connectionGater: { denyDialMultiaddr: () => false },
     services: {
       identify: identify(),
@@ -63,11 +68,15 @@ export async function startParty(
       listenAddrs: [],
       relayAddrs: relayAddr ? [relayAddr] : [],
       requireRelay: false,
+      ...(process.env['LINK_MS'] ? { linkRoundTripMs: Number(process.env['LINK_MS']) } : {}),
+      ...(roomyFor('people') ? { connectionCounts: roomy } : {}),
       ...(process.env['COHORT_MS'] ? { cohortQueryTimeoutMs: Number(process.env['COHORT_MS']) } : {}),
       connectionGater: { denyDialMultiaddr: () => false },
     },
     hibernation: { enabled: false },
     requireSignedSchemas: false,
+    // Caps how long a newcomer waits before trying again to take its place on a strand; 30 s by default.
+    ...(process.env['SEAT_RETRY_MS'] ? { strandMembershipReconciliation: { pollIntervalMs: Number(process.env['SEAT_RETRY_MS']) } } : {}),
     strandReactivity: { enabled: process.env['REACTIVITY'] === '1' },
     strandOffline: {
       journal: (scope: string) => {

@@ -35,12 +35,13 @@ Each stage ends with something that works. Releases can be cut after any stage f
 ### 4. Early Sereus trials
 Done in Node and with throwaway screens, before building much UI.
 - [x] Several parties join one strand and keep score ([results](Sereus.md#what-the-first-trials-showed))
-- [ ] Join time, and several people joining at once: too slow, cause not known
+- [ ] Join time, and several people joining at once: too slow. The [cause](Sereus.md#why-joining-together-is-slow) is in Optimystic
 - [x] Two Android phones join a strand and keep score with a computer
 - [ ] QR code density: read from a screenshot, not yet by a phone's camera
 - [ ] Safari on iPhone: WebKit on a computer works
 - [x] A phone and a browser in one game, through the public relay
-- [ ] Someone disappearing mid-game: nothing is lost, but phones become very slow
+- [x] Someone disappearing mid-game, with a cadron
+- [ ] Someone disappearing mid-game, without a cadron: nothing is lost, but phones become very slow
 - [x] Phones only, with a relay
 - [ ] iPhone, or its simulator: the app starts in the simulator; joining a strand is not tested
 

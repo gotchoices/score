@@ -128,7 +128,38 @@ Measured on 2026-12-26 on a Mac, each person a process, the cadron being Sereus'
 | One of two, or two of three, leave | The one who is left carries on, and scores are accepted within 1 s |
 | Someone new after that | Joins in 1 to 4 s |
 
+**With real phones** (same day, release build): a Galaxy S21 added a cadron on a public address, then its app was closed.
+
+| | Result |
+|---|---|
+| Adding the cadron from its code | 9 s |
+| Two S7s join at the same moment, the strand's creator gone | 17 and 22 s |
+| Save a score | about 2 s, and on the others' screens about 2 s later |
+| Save a score after one player, then both, had closed the app | about 3 s. Without a cadron it was 39 s or more |
+| One S7 returns alone | It has every score. Its first save took 11 s |
+
+**Still weak:** when two of three people *freeze* rather than close, as sleeping phones do, scoring goes on, but a newcomer was refused for 46 s.
+
 Without the cadron, the last two rows fail. Delivery is slower than through a relay, where 4 people took about 3.5 s.
+
+## Why joining together is slow
+
+It is Sereus, not Score. [join-burst.mjs](upstream/join-burst.mjs) uses only Sereus, with a schema of one table, and shows the same delay. Two causes were found in the logs:
+
+- **Newcomers' writes collide,** and the one refused waits 3.5 to 14 s before trying again, although the refusal came at once. This is most of it. The [report](upstream/join-burst.md) is drafted, not filed.
+- **First connections are reset.** libp2p accepts 5 new connections per second from one host, and everybody behind one relay is one host. A device whose first connection is reset can wait 15 to 60 s. Sereus can raise the limit (`network.connectionCounts`), but in our trials that let more people collide and did not help, so Score leaves it alone.
+
+Declaring a faster link (`network.linkRoundTripMs`) shortens the waits. Sereus warns that machines declaring different values cut each other off, so Score does not do that either.
+
+Until this is fixed, a group should join a few seconds apart.
+
+## Silent members
+
+Is the whole strand meant to wait for one silent device? Partly.
+
+- **Writes** stop waiting once the votes in hand decide the outcome. If the silent member's vote is needed, the first write waits for it: 42 to 62 s was measured in [Optimystic #72](https://github.com/gotchoices/optimystic/issues/72). After that the member is left out and writes are fast.
+- **Reads** are meant to be answered from the device's own copy, checking with others in the background. A device that lacks the data waits for every member on purpose, since the silent one may hold the only copy.
+- **A fault:** a read may be sent to a device that is connected but asleep, wait up to 42.5 s, and then pick it again. [Optimystic #75](https://github.com/gotchoices/optimystic/issues/75) reports this, with a repro and a patch. It probably explains the 39 s saves on our phones, though that was not traced.
 
 ## Later: phones and a relay only
 
@@ -154,6 +185,6 @@ Candidates to raise with the Sereus project. None has been filed.
 5. **A compact invitation for QR codes.**
 6. **NativeScript support** for direct connections, secure key storage and iOS.
 7. **Safari and Firefox testing.**
-8. **Several people joining at the same moment.** See the trial results above.
+8. **Several people joining at the same moment.** See [Why joining together is slow](#why-joining-together-is-slow).
 9. **Invitations that make the newcomer a manager.** Score needs a claim table and a second step, which waits until a manager's app is open.
-10. **Membership reads that don't wait for people who are gone.** See [When someone disappears](#when-someone-disappears). For example: remember for a while that a member can't be reached, or let a constraint read the membership this device already holds. This now matters most to Score, with request 8.
+10. **Membership reads that don't wait for people who are gone.** See [When someone disappears](#when-someone-disappears). For example: remember for a while that a member can't be reached, or let a constraint read the membership this device already holds. Optimystic #72 and #75 cover much of this.

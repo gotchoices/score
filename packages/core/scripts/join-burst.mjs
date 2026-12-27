@@ -1,7 +1,9 @@
 // Several parties join one closed strand at the same moment, with Sereus calls only. Each is a process of its own.
 // It tells whether slow joins come from Sereus or from Score: SCHEMA=tiny is one table, SCHEMA=score is Score's.
+// SEAT_RETRY_MS=<ms> caps Sereus's wait between attempts to take a place on the strand. LOGS=<folder> keeps each person's log, with DEBUG set.
 // Usage: [SCHEMA=tiny|score] [GAP=<ms between joins>] node scripts/join-burst.mjs [joiners]
 import { fork } from 'node:child_process';
+import { openSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { generateStrandMemberKey } from '@serfab/cadre-core';
 import { startParty, startRelay } from '../src/testing/node-party.ts';
@@ -18,8 +20,12 @@ const seconds = ms => (ms / 1000).toFixed(1).padStart(5);
 
 if (process.send) {
   let node;
+  const phases = [];
   const act = {
-    start: async (name, relay) => { node = await startParty(name, relay); },
+    start: async (name, relay) => {
+      node = await startParty(name, relay);
+      node.on('strand:syncing', ({ phase }) => { phases.push([phase, Date.now()]); });
+    },
     found: async () => {
       const strandId = crypto.randomUUID();
       await node.foundStrand({ strandId, type: 'c', memberPrivateKey: await generateStrandMemberKey(), sAppConfig });
@@ -47,7 +53,8 @@ if (process.send) {
         sAppConfig, founder: false,
       });
       const { user, system } = process.cpuUsage(cpu);
-      return { formed: admitted - began, opened: Date.now() - admitted, tries, why, cpu: (user + system) / 1000 };
+      const waits = phases.map(([phase, at], i) => `${phase} ${(((phases[i + 1]?.[1] ?? Date.now()) - at) / 1000).toFixed(1)}`).join(', ');
+      return { waits, formed: admitted - began, opened: Date.now() - admitted, tries, why, cpu: (user + system) / 1000 };
     },
     cpu: async () => { const { user, system } = process.cpuUsage(); return (user + system) / 1000; },
   };
@@ -58,7 +65,7 @@ if (process.send) {
   const count = Number(process.argv[2] ?? 7);
   const relay = await startRelay();
   const people = Array.from({ length: count + 1 }, (_, i) => {
-    const child = fork(fileURLToPath(import.meta.url), { stdio: ['ignore', 'ignore', 'ignore', 'ipc'] });
+    const child = fork(fileURLToPath(import.meta.url), { stdio: ['ignore', 'ignore', process.env.LOGS ? openSync(`${process.env.LOGS}/P${i}.log`, 'w') : 'ignore', 'ipc'] });
     const waiting = new Map();
     let next = 0;
     child.on('message', ({ id, value, error }) => { const w = waiting.get(id); waiting.delete(id); if (error) w.reject(new Error(error)); else w.resolve(value); });
@@ -74,7 +81,7 @@ if (process.send) {
     await Promise.all(joiners.map(async (p, i) => {
       await new Promise(resolve => setTimeout(resolve, i * Number(process.env.GAP ?? 0)));
       const line = await Promise.race([
-        p.ask('join', invitation).then(r => `${seconds(r.formed)} s ${seconds(r.opened)} s  ${r.tries}  ${seconds(r.cpu)} s  ${r.why.slice(0, 110)}`, e => `FAILED ${e.message.slice(0, 160)}`),
+        p.ask('join', invitation).then(r => `${seconds(r.formed)} s ${seconds(r.opened)} s  ${r.tries}  ${seconds(r.cpu)} s  [${r.waits}]  ${r.why.slice(0, 90)}`, e => `FAILED ${e.message.slice(0, 160)}`),
         new Promise(resolve => setTimeout(resolve, LIMIT_MS + 15_000, 'STILL WAITING')),
       ]);
       console.log(`  ${p.name}  ${line}`);
