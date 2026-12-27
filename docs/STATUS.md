@@ -1,6 +1,6 @@
 # Status
 
-**The Android app keeps score. People can start a strand, invite others, play, correct and verify scores, keep score for a stand-in, step away and leave. Three phones have played a round with no computer involved. It also does feedback: topics that people answer by name or anonymously. Feedback has not been tried on phones yet. The web app does all of this, but can't be published until the relay accepts secure connections. It works best when the strand's creator has a [cadron](Sereus.md#a-cadron-instead-of-a-relay). Next: manual testing, and faster joining for groups.**
+**The Android app keeps score. People can start a strand, invite others, play, correct and verify scores, keep score for a stand-in, step away and leave. Three phones have played a round with no computer involved. It also does feedback: topics that people answer by name or anonymously. Feedback has been tried on three phones. The web app does all of this, but can't be published until the relay accepts secure connections. It works best when the strand's creator has a [cadron](Sereus.md#a-cadron-instead-of-a-relay). Next: manual testing, and faster joining for groups.**
 
 ## Stages
 
@@ -72,7 +72,7 @@ Done in Node and with throwaway screens, before building much UI.
 ### 7. Feedback
 - [x] Load test with 30 people, simulated on one computer ([results](Sereus.md#large-groups))
 - [ ] Load test with real phones, and with more than 30
-- [ ] Check that the public relay has room for a class: two places for each person. Sereus’s standalone relay has 500, but takes only 5 new connections a second from one address
+- [ ] Check that the public relay has room for a class: two places for each person. Sereus’s standalone relay has 500, but takes only 5 new connections a second from one address, holds 300 devices, and links each to 32 others ([sereus #104](https://github.com/gotchoices/sereus/issues/104))
 - [x] Topics and answers (mobile and web), tested with sample data and on a live strand of two computers
 - [x] Anonymous topics
 - [x] Live totals for the presenter, and topics in the presentation view (web)
