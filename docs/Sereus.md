@@ -62,5 +62,5 @@ A web page served over `https` can only use a cadron or relay with a secure (`ws
 A strand works without a cadron, but less well, as the table above shows. These would improve it, and are left for later:
 
 - Scoring and joining while half of a small group is away.
-- Direct connections between phones. Sereus supports them over WebRTC, and Score hasn't turned them on.
-- A game on one Wi-Fi network with no internet.
+- Direct connections between phones, over WebRTC. The relay introduces two devices, which then talk directly and can carry on if the relay goes away. In trials this always worked between computers, but between phones the connections stall after a minute or two. Score leaves them off until that is solved. They don't make scoring faster when the relay is nearby.
+- A game on one Wi-Fi network with no internet. Direct connections would allow it once everyone has joined; joining still needs a relay or a cadron.

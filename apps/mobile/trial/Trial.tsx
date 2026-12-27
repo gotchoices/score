@@ -1,7 +1,7 @@
 import { joinScoreStrand, openScoreStrand } from '@score/core/sereus';
 import React, { useEffect, useState } from 'react';
 import { Linking, Platform, ScrollView, Text } from 'react-native';
-import { startTrialNode } from './node';
+import { connections, startTrialNode } from './node';
 
 /** The computer running packages/core/scripts/phone-trial.mjs. The app is launched with its address. */
 let host = '';
@@ -33,8 +33,8 @@ async function run(log: (line: string) => void): Promise<void> {
 
   host = (await Linking.getInitialURL()) ?? '';
   if (!host) throw new Error('Launch with the address of the computer: see trial/README.md');
-  const { relay, invitation } = await ask<{ relay: string; invitation: string }>('hello');
-  const node = await step('start', () => startTrialNode(relay));
+  const { relay, invitation, direct } = await ask<{ relay: string; invitation: string; direct: boolean }>('hello');
+  const node = await step('start', () => startTrialNode(relay, direct));
   await step('reachable', () => until(async () => node.getMultiaddrs().length > 0));
   await gate('join');
   const strandId = await step('join', () => joinScoreStrand(node, invitation));
@@ -57,11 +57,26 @@ async function run(log: (line: string) => void): Promise<void> {
   await node.setStrandOfflineMode(strandId, 'offline');
   for (const round of [4, 5, 6]) await step(`score ${round}, saved here first`, () => score(round));
   await step('those delivered', async () => { await node.getStrand(strandId)?.database?.offline?.whenDrained(); });
-  await step('everyone agrees', () => until(async () => {
+  const agreed = (rounds: number): Promise<void> => until(async () => {
     const sheet = await strand.sheet(game);
-    return sheet!.rounds.length === 6 && sheet!.columns.every(c => c.missing === 'none');
-  }));
+    return sheet!.rounds.length === rounds && sheet!.columns.every(c => c.missing === 'none');
+  });
+  await step('everyone agrees', () => agreed(6));
   await step('read the full sheet', () => strand.sheet(game));
+  await ask('report', { what: `connections: ${connections(node)}`, ms: 0 });
+  await gate('relay gone');
+  await ask('report', { what: `connections: ${connections(node)}`, ms: 0 });
+  await step('score 7, saved here first', () => score(7));
+  // The computer may have lost its connections with the relay, so it isn't waited for.
+  const phonesAgree = (round: number): Promise<void> => until(async () => {
+    const sheet = await strand.sheet(game);
+    return sheet!.columns.every(c => c.player.name === 'Host' || c.cells.some(cell => cell.round === round && cell.points !== null));
+  });
+  await step('the phones agree on round 7', () => phonesAgree(7));
+  await new Promise<void>(resolve => setTimeout(resolve, 20_000));
+  await ask('report', { what: `connections: ${connections(node)}`, ms: 0 });
+  await step('score 8, saved here first', () => score(8));
+  await step('the phones agree on round 8', () => phonesAgree(8));
   await ask('done');
 }
 

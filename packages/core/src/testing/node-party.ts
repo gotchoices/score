@@ -7,8 +7,9 @@ import { webSockets } from '@libp2p/websockets';
 import { memoryNodeStorage, type OpenNodeStorage } from '@optimystic/db-p2p';
 import { FileKVStore } from '@optimystic/db-p2p-storage-fs';
 import type { NodeHost } from '../sereus/node-host.js';
-import { CadreNode, InMemoryKeyStore } from '@serfab/cadre-core';
-import { runOwnerGenesis } from '@serfab/cadre-core/edge-node';
+import { CadreNode, InMemoryKeyStore, resolveStunServers } from '@serfab/cadre-core';
+import { runOwnerGenesis, webrtcListenAddrs } from '@serfab/cadre-core/edge-node';
+import { webRTC } from '@libp2p/webrtc';
 import { createLibp2p } from 'libp2p';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -43,14 +44,16 @@ export async function startRelay(host = '127.0.0.1', port = 0, seed?: Uint8Array
 
 /**
  * A person's device: its own party, memory storage, and no way to be reached but the relay, like a
- * phone. Without a relay nobody can reach it. It can queue writes on its own disk; `node.setStrandOfflineMode` turns that on for a strand.
+ * phone. With `direct` it also opens direct connections once the relay has introduced it.
+ * Without a relay nobody can reach it. It can queue writes on its own disk; `node.setStrandOfflineMode` turns that on for a strand.
  */
 export async function startParty(
-  tag: string, relayAddr: string | null, mode: 'online' | 'offline' = 'online',
+  tag: string, relayAddr: string | null, mode: 'online' | 'offline' = 'online', direct = process.env['DIRECT'] === '1',
 ): Promise<CadreNode> {
   const scopes = new Map<string, OpenNodeStorage>();
   const journals = new Map<string, FileKVStore>();
   const journalRoot = mkdtempSync(join(tmpdir(), `score-${tag}-`));
+  const relayAddrs = relayAddr ? [relayAddr] : [];
   const node = new CadreNode({
     privateKey: await generateKeyPair('Ed25519'),
     controlNetwork: { partyId: `${tag}-${globalThis.crypto.randomUUID()}`, bootstrapNodes: [] },
@@ -64,9 +67,12 @@ export async function startParty(
       },
     },
     network: {
-      transports: [webSockets(), circuitRelayTransport()] as never,
-      listenAddrs: [],
-      relayAddrs: relayAddr ? [relayAddr] : [],
+      transports: [
+        webSockets(), circuitRelayTransport(),
+        ...(direct ? [webRTC({ rtcConfiguration: { iceServers: resolveStunServers(relayAddrs) } })] : []),
+      ] as never,
+      listenAddrs: direct ? webrtcListenAddrs(relayAddrs) : [],
+      relayAddrs,
       requireRelay: false,
       ...(process.env['LINK_MS'] ? { linkRoundTripMs: Number(process.env['LINK_MS']) } : {}),
       ...(roomyFor('people') ? { connectionCounts: roomy } : {}),
@@ -92,6 +98,20 @@ export async function startParty(
   if (genesis !== 'enrolled') throw new Error(`${tag}: owner genesis did not enrol (${String(genesis)})`);
   if (relayAddr) await until(() => node.getMultiaddrs().length > 0, `${tag} to be reachable`);
   return node;
+}
+
+/** How many of a node's strand connections are direct, and how many go through the relay. */
+export function connections(node: CadreNode): string {
+  const kinds = { direct: 0, relayed: 0 };
+  for (const strand of node.getStrands().values()) {
+    for (const { remoteAddr } of (strand as unknown as { libp2pNode?: { getConnections(): { remoteAddr: object }[] } }).libp2pNode?.getConnections() ?? []) {
+      const addr = String(remoteAddr);
+      // A direct connection that the relay introduced names the relay too.
+      if (addr.includes('/webrtc')) kinds.direct++;
+      else if (addr.includes('/p2p-circuit')) kinds.relayed++;
+    }
+  }
+  return `${kinds.direct} direct, ${kinds.relayed} relayed`;
 }
 
 /** What an app supplies to the model, over a node that is already running. */

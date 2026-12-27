@@ -28,6 +28,7 @@
     "@craftzdog/react-native-buffer": "^6.1.2",
     "@libp2p/circuit-relay-v2": "4.2.14",
     "@libp2p/crypto": "5.1.24",
+    "@libp2p/webrtc": "patch:@libp2p/webrtc@npm%3A6.0.33#~/.yarn/patches/@libp2p-webrtc-npm-6.0.33-e219e5df4a.patch",
     "@libp2p/websockets": "^10.1.21",
     "@multiformats/multiaddr": "13.0.3",
     "@optimystic/db-core": "1.35.0",
@@ -60,6 +61,7 @@
     "react-native-screens": "^4.31.0",
     "react-native-svg": "patch:react-native-svg@npm%3A15.16.2#~/.yarn/patches/react-native-svg-npm-15.16.2-c95bcb6a23.patch",
     "react-native-vision-camera": "patch:react-native-vision-camera@npm%3A4.7.3#~/.yarn/patches/react-native-vision-camera-npm-4.7.3-dc361fe55c.patch",
+    "react-native-webrtc": "155.0.2",
     "readable-stream": "^3.6.2"
   },
   "devDependencies": {
@@ -106,6 +108,8 @@
     "@noble/hashes": "npm:2.2.0",
     "@babel/runtime": "^7.29.2",
     "@babel/helpers": "^7.29.2",
-    "react-native-quick-base64@npm:^3.0.0": "patch:react-native-quick-base64@npm%3A3.0.3#~/.yarn/patches/react-native-quick-base64-npm-3.0.3-837b66428d.patch"
+    "react-native-webrtc": "155.0.2",
+    "react-native-quick-base64@npm:^3.0.0": "patch:react-native-quick-base64@npm%3A3.0.3#~/.yarn/patches/react-native-quick-base64-npm-3.0.3-837b66428d.patch",
+    "@libp2p/webrtc@npm:6.0.33": "patch:@libp2p/webrtc@npm%3A6.0.33#~/.yarn/patches/@libp2p-webrtc-npm-6.0.33-e219e5df4a.patch"
   }
 }

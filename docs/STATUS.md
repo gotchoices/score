@@ -43,6 +43,9 @@ Done in Node and with throwaway screens, before building much UI.
 - [x] Someone disappearing mid-game, with a cadron
 - [ ] Someone disappearing mid-game, without a cadron: nothing is lost, but phones become very slow
 - [x] Phones only, with a relay
+- [ ] Direct connections between phones ([why](Sereus.md#phones-and-a-relay-only)):
+  - [x] Opening one: a libp2p bug, fixed with the patch in `apps/mobile/.yarn/patches`. Drop the patch once Sereus uses `@libp2p/webrtc` 8.0.5 or later ([sereus #103](https://github.com/gotchoices/sereus/issues/103))
+  - [ ] Keeping it: data stops flowing after a minute or two while the connection still looks alive. Cause unknown
 - [ ] iPhone, or its simulator: the app starts in the simulator; joining a strand is not tested
 
 ### 5. Regular scoring
@@ -91,6 +94,7 @@ Not yet reported or fixed.
 None of these blocks setup. Each story also lists its own under "Open", with a suggested answer where there is one.
 
 - Who runs the default relay, and can it carry classroom traffic?
+- **To review: ship without a default relay?** Both apps start with `relay.sereus.org` built in ([mobile](../apps/mobile/src/host/phone.ts), [web](../apps/web/src/lib/sereus/host.ts)), and only Settings says so. Kyle's instinct, for later: supply no default. Follow chat's pattern, where the app alerts the user that a relay or cadron is needed and sends them to a page on sereus.org to choose one, eventually from a list. The app must then also accept having no relay, for people with a reachable cadron.
 
 ## Future ideas
 

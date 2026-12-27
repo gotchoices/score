@@ -1,12 +1,13 @@
 // The computer's side of the phone trial: apps/mobile/trial/README.md.
 import { createServer } from 'node:http';
 import { foundScoreStrand, inviteToStrand, openScoreStrand } from '../dist/sereus/index.js';
-import { startParty, startRelay, until } from '../src/testing/node-party.ts';
+import { connections, startParty, startRelay, until } from '../src/testing/node-party.ts';
 
 const [host, count = '1'] = process.argv.slice(2);
 if (!host) throw new Error('Usage: node scripts/phone-trial.mjs <local address of this computer> [phones]');
 const phones = Number(count);
 const together = process.env.TOGETHER === '1';
+const direct = process.env.DIRECT === '1';
 const started = Date.now();
 const log = line => console.log(`${((Date.now() - started) / 1000).toFixed(1).padStart(6)}s  ${line}`);
 
@@ -16,7 +17,7 @@ const strandId = await foundScoreStrand(node);
 const strand = await openScoreStrand(node, strandId);
 await strand.setPlayerName('Host');
 const invitation = await inviteToStrand(node, strandId, { uses: 20, expiresInMs: 3_600_000 });
-log(`ready for ${phones} phone(s), joining ${together ? 'together' : 'one at a time'}`);
+log(`ready for ${phones} phone(s), ${direct ? 'direct connections on' : 'relay only'}, joining ${together ? 'together' : 'one at a time'}`);
 
 let game;
 let done = 0;
@@ -48,6 +49,13 @@ const gates = {
   'round 2': async () => { void open('round 2'); await score(2); },
   'round 3': async () => { void open('round 3'); await score(3); },
   offline: async () => { void open('offline'); for (const round of [4, 5, 6]) await score(round); },
+  'relay gone': async () => {
+    log(`Host           connections: ${connections(node)}`);
+    if (direct) { await relay.stop(); log('the relay is gone'); await new Promise(resolve => setTimeout(resolve, 20_000)); }
+    log(`Host           connections: ${connections(node)}`);
+    void open('relay gone');
+    await score(7);
+  },
 };
 
 // When a phone's score shows up here, against when the phone said it was saved.
@@ -73,7 +81,7 @@ const server = createServer(async (request, response) => {
   const { phone, name, what, ms } = JSON.parse(text);
   const reply = value => response.end(JSON.stringify(value));
   switch (request.url) {
-    case '/hello': log(`${phone.padEnd(14)} hello`); return reply({ relay: relay.addr, invitation });
+    case '/hello': log(`${phone.padEnd(14)} hello`); return reply({ relay: relay.addr, invitation, direct });
     case '/report': reports.push({ phone, what, ms }); log(`${phone.padEnd(14)} ${what}: ${ms} ms`); return reply({});
     case '/gate': {
       const all = waiting.get(name) ?? [];
