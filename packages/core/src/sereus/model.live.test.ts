@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { ScoreModel } from '../app/score-model.js';
 import { scoreKey } from '../app/score-model.js';
 import { memoryStore } from '../app/store.js';
+import { sampleTopic } from '../local/index.js';
 import { parseInviteLink } from '../protocol/invite-link.js';
 import { hostOf, startParty, startRelay, until } from '../testing/node-party.js';
 import { createLiveModel } from './index.js';
@@ -79,14 +80,14 @@ describe('the live model', () => {
     const strand = bob.strand(strandId)!;
     const key = scoreKey(game, strand.memberKey, 1);
     let marked = false;
-    const unsubscribe = bob.subscribe(() => { marked ||= bob.unsent(strandId).scores.has(key); });
+    const unsubscribe = bob.subscribe(() => { marked ||= bob.unsent(strandId).items.has(key); });
     expect((await strand.setScore(game, strand.memberKey, 1, 15)).ok).toBe(true);
     await until(async () => (await ann.strand(strandId)!.sheet(game))!.rounds.length === 1, 'Ann to see the score');
     await until(() => bob.unsent(strandId).count === 0, 'the queue to empty');
     unsubscribe();
     stop();
     expect(marked).toBe(true);
-    expect(bob.unsent(strandId)).toEqual({ count: 0, scores: new Set(), refused: 0, held: false });
+    expect(bob.unsent(strandId)).toEqual({ count: 0, items: new Set(), refused: 0, held: false });
     expect(changes).toBeGreaterThan(0);
     await until(() => ann.strands()[0]?.activeGame === 'Friday rummy', 'the game in the list');
   });
@@ -100,6 +101,30 @@ describe('the live model', () => {
     let bytes: Uint8Array | null = null;
     await until(async () => !!(bytes = await ann.strand(strandId)!.photo((await seen())!.photo)), 'the photo itself');
     expect(bytes).toEqual(photo);
+  });
+
+  it('carries topics and answers both ways, and marks an answer until it is sent', async () => {
+    const [mine, theirs] = [ann.strand(strandId)!, bob.strand(strandId)!];
+    const created = await mine.createFeedback('Tuesday');
+    if (!created.ok) throw new Error(created.error.message);
+    const id = created.value;
+    const pace = await mine.feedback.add(id, sampleTopic('How is the pace?', 'scale', { low: 'Slow', high: 'Fast', steps: 5 }));
+    const hand = await mine.feedback.add(id, sampleTopic('Questions?', 'hand', { comments: true }));
+    if (!pace.ok || !hand.ok) throw new Error('A topic was refused');
+    await until(async () => (await theirs.feedback.view(id))?.topics.length === 2, 'Bob to see the topics');
+    let marked = false;
+    const unsubscribe = bob.subscribe(() => { marked ||= bob.unsent(strandId).items.has(pace.value); });
+    expect(await theirs.feedback.answer(pace.value, 0)).toMatchObject({ ok: true });
+    expect(await theirs.feedback.answer(hand.value, 1, 'Why?')).toMatchObject({ ok: true });
+    const seen = async () => (await mine.feedback.view(id))!.topics;
+    await until(async () => (await seen()).every(t => t.count === 1), 'Ann to see the answers');
+    expect((await seen())[1]!.hands).toMatchObject([{ name: 'Bobby', comment: 'Why?' }]);
+    expect(await theirs.feedback.answer(hand.value, 0)).toMatchObject({ ok: true });
+    await until(async () => (await seen())[1]!.count === 0, 'the hand to go down');
+    await until(() => bob.unsent(strandId).count === 0, 'the queue to empty');
+    unsubscribe();
+    expect(marked).toBe(true);
+    expect(bob.unsent(strandId)).toMatchObject({ items: new Set(), refused: 0 });
   });
 
   it('makes a manager of whoever uses a manager invitation, once', async () => {

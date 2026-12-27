@@ -50,8 +50,14 @@
 </script>
 
 {#snippet row(a: ActivitySummary)}
-  <a class="card" href={paths.game(id, a.id)}><strong>{a.name}</strong>
-    <span class="muted small">{a.finished ? strings.strand.finished : strings.strand.inProgress} · {dateText(a.createdAt)}</span></a>
+  {const detail = $derived(`${a.finished ? strings.strand.finished : strings.strand.inProgress} · ${dateText(a.createdAt)}`)}
+  {#if a.type === 'regular'}
+    <a class="card" href={paths.game(id, a.id)}><strong>{a.name}</strong><span class="muted small">{detail}</span></a>
+  {:else if a.type === 'feedback'}
+    <a class="card" href={paths.feedback(id, a.id)}><strong>{a.name}</strong><span class="muted small">{strings.strand.feedback} · {detail}</span></a>
+  {:else}
+    <div class="card"><strong>{a.name}</strong><span class="muted small">{strings.strand.unknown}</span></div>
+  {/if}
 {/snippet}
 
 <Header title={summary?.name || strings.strands.unnamed} back={paths.home} />

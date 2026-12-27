@@ -5,7 +5,7 @@ export interface TextStore {
 }
 
 /** Names of what is stored. Changing one loses it on every installed device. */
-const KEYS = { profile: 'score/profile', strands: 'score/strands', hidden: 'score/hidden', unsent: 'score/unsent', joined: 'score/joined' };
+const KEYS = { profile: 'score/profile', strands: 'score/strands', hidden: 'score/hidden', unsent: 'score/unsent', joined: 'score/joined', answerKeys: 'score/answer-keys' };
 
 export interface KnownStrand {
   id: string;
@@ -20,24 +20,29 @@ interface Records {
   profile: { name?: string };
   strands: KnownStrand[];
   hidden: Record<string, string[]>;
-  /** The scores each unsent transaction wrote, by transaction id. */
+  /** The scores and answers each unsent transaction wrote, by transaction id. */
   unsent: Record<string, string[]>;
   /** Strands joined here, by the invitation's token. */
   joined: Record<string, string>;
+  /** The private key made for each anonymous topic, by strand and then topic. Secret: it links this person to an answer. */
+  answerKeys: Record<string, Record<string, string>>;
 }
 
-const EMPTY: Records = { profile: {}, strands: [], hidden: {}, unsent: {}, joined: {} };
+const EMPTY: Records = { profile: {}, strands: [], hidden: {}, unsent: {}, joined: {}, answerKeys: {} };
 
 /** The app's own records on this device. Loaded once; every change is written in order. */
 export class DeviceRecords {
   private values: Records = { ...EMPTY };
   private writes: Promise<void> = Promise.resolve();
 
-  constructor(private readonly store: TextStore) {}
+  /** `secrets` keeps what must stay private, where the device has somewhere safer for it. */
+  constructor(private readonly store: TextStore, private readonly secrets: TextStore = store) {}
+
+  private storeFor(name: keyof Records): TextStore { return name === 'answerKeys' ? this.secrets : this.store; }
 
   async load(): Promise<void> {
     const read = async <K extends keyof Records>(name: K): Promise<void> => {
-      const text = await this.store.get(KEYS[name]);
+      const text = await this.storeFor(name).get(KEYS[name]);
       if (!text) return;
       try {
         const value = JSON.parse(text) as Records[K];
@@ -51,7 +56,7 @@ export class DeviceRecords {
 
   set<K extends keyof Records>(name: K, value: Records[K]): Promise<void> {
     this.values[name] = value;
-    const write = this.writes.then(() => this.store.set(KEYS[name], JSON.stringify(value)));
+    const write = this.writes.then(() => this.storeFor(name).set(KEYS[name], JSON.stringify(value)));
     this.writes = write.catch(() => undefined);
     return write;
   }

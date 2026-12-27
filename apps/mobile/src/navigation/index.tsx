@@ -6,11 +6,13 @@ import React, { useEffect } from 'react';
 import { Linking, useColorScheme } from 'react-native';
 import { useModel } from '../model';
 import { Cadrons } from '../screens/Cadrons';
+import { Feedback } from '../screens/Feedback';
 import { Invite } from '../screens/Invite';
 import { Join } from '../screens/Join';
 import { Members } from '../screens/Members';
 import { NewGame } from '../screens/NewGame';
 import { NewStrand } from '../screens/NewStrand';
+import { NewTopic } from '../screens/NewTopic';
 import { Photo } from '../screens/Photo';
 import { Players } from '../screens/Players';
 import { Scan } from '../screens/Scan';
@@ -62,6 +64,8 @@ export function Navigation({ initialLink }: { initialLink: string | null }) {
         <Stack.Screen name="Members" component={Members} options={{ title: strings.members.title }} />
         <Stack.Screen name="NewGame" component={NewGame} options={{ title: strings.newGame.title }} />
         <Stack.Screen name="Sheet" component={Sheet} options={{ title: '' }} />
+        <Stack.Screen name="Feedback" component={Feedback} options={{ title: '' }} />
+        <Stack.Screen name="NewTopic" component={NewTopic} options={{ title: strings.newTopic.title }} />
         <Stack.Screen name="Photo" component={Photo} options={{ title: strings.photo.title }} />
         <Stack.Screen name="Players" component={Players} options={{ title: strings.players.title }} />
         <Stack.Screen name="Settings" component={Settings} options={{ title: strings.settings.title }} />

@@ -1,4 +1,4 @@
-import { createReader, type Game, type Result, type ScoreModel, type ScoreStrand } from '@score/core';
+import { createReader, type FeedbackGame, type Game, type Result, type ScoreModel, type ScoreStrand } from '@score/core';
 import { strings } from '@score/resources';
 
 interface Question { title: string; body: string; action: string; danger: boolean; answer: (yes: boolean) => void }
@@ -80,3 +80,7 @@ export const dateText = (iso: string): string => {
   return Number.isNaN(date.getTime()) ? '' : date.toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
 };
 export const listNames = (names: readonly string[]): string => names.join(', ') || strings.members.noName;
+
+/** A feedback activity. Null if it has been deleted. */
+export const feedbackData = (strandId: () => string, activityId: () => string): StrandData<FeedbackGame | null> =>
+  new StrandData(strandId, strand => strand.feedbackActivity(activityId()));

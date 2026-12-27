@@ -1,14 +1,18 @@
 import { generatePrivateKey, getPublicKey } from '@optimystic/quereus-plugin-crypto';
-import type { Database, SqlValue } from '@quereus/quereus';
+import type { Database } from '@quereus/quereus';
+import type { FeedbackView } from '../model/feedback.js';
 import { isFinished } from '../model/history.js';
 import { blanksToFill, buildSheet, type Sheet } from '../model/sheet.js';
-import type { Player, RegularActivity, RegularSettings } from '../model/types.js';
+import type { ActivityEvent, Player, RegularActivity, RegularSettings } from '../model/types.js';
 import { newId } from '../protocol/new-id.js';
 import { signRow, type Signer, signValues } from '../protocol/sign.js';
-import { type ColumnValue, SIGNED_COLUMNS, type SignedTable, withdrawInviteFields } from '../protocol/signed-fields.js';
+import { withdrawInviteFields } from '../protocol/signed-fields.js';
+import { type AnswerKeys, FeedbackTopics, memoryAnswerKeys } from './feedback-topics.js';
 import { fail, ok, refusal, type Result } from './result.js';
+import { type FollowWrites, type Read, type Row, settingsObject, SignedRows } from './signed-rows.js';
 
-type Row = Record<string, ColumnValue>;
+/** The types this version can show. An activity's own type may be one from a newer app. */
+export type ActivityType = 'regular' | 'feedback';
 
 export interface ActivitySummary {
   id: string;
@@ -22,10 +26,6 @@ export interface ActivitySummary {
   /** Members who have not removed it. It can be deleted once there are none. */
   keptBy: string[];
 }
-
-export interface ScoreRef { activityId: string; playerId: string; round: number }
-/** Runs a write that enters scores, so that the caller can follow it until it is delivered. */
-export type FollowScores = (scores: ScoreRef[], write: () => Promise<unknown>) => Promise<unknown>;
 
 /** Where photos are kept: outside the rows, which only name them. */
 export interface PhotoStore {
@@ -46,14 +46,12 @@ export interface Game {
   removed: boolean;
 }
 
-const ATTEMPTS = 4;
-
-function settingsObject(json: string): Record<string, unknown> {
-  try {
-    const parsed: unknown = JSON.parse(json);
-    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) return parsed as Record<string, unknown>;
-  } catch { /* treated as no settings */ }
-  return {};
+/** A feedback activity as a screen shows it. */
+export interface FeedbackGame extends FeedbackView {
+  name: string;
+  /** This member has removed it from their own list. */
+  removed: boolean;
+  players: Player[];
 }
 
 /** Reads settings leniently: they come from other members' apps, and the database checks nothing. */
@@ -76,29 +74,38 @@ const SLOW_MS = 1000;
  * Reads throw if the database fails. Writes are signed as `me`, and return why they were refused.
  */
 export class ScoreStrand {
+  /** The topics and answers of feedback activities. */
+  readonly feedback: FeedbackTopics;
+  private readonly rows: SignedRows;
+
   constructor(
-    private readonly db: Database,
+    db: Database,
     private readonly me: Signer,
     private readonly makeId: () => string = newId,
     private readonly now: () => string = () => new Date().toISOString(),
-    private readonly follow: FollowScores = (_scores, write) => write(),
+    follow: FollowWrites = (_items, write) => write(),
     private readonly photos?: PhotoStore,
-  ) {}
+    answerKeys: AnswerKeys = memoryAnswerKeys(),
+  ) {
+    this.rows = new SignedRows(db, me, follow);
+    this.feedback = new FeedbackTopics(this.rows, this, answerKeys, makeId, now);
+  }
 
   private known: Membership | null = null;
   private reading: Promise<Membership> | null = null;
   private readAgainAt = 0;
+  private readonly askedAbout = new Set<string>();
 
   get memberKey(): string { return this.me.publicKeyB64; }
 
   // ── The strand and its players ──────────────────────────────────────────────
 
   async name(): Promise<string | null> {
-    return (await this.rows('select Name from App.StrandInfo'))[0]?.['Name'] as string | undefined ?? null;
+    return (await this.rows.read('select Name from App.StrandInfo'))[0]?.['Name'] as string | undefined ?? null;
   }
 
   setName(name: string): Promise<Result> {
-    return this.replace('StrandInfo', {}, { Name: name.trim() }, { SignerKey: this.memberKey });
+    return this.rows.replace('StrandInfo', {}, { Name: name.trim() }, { SignerKey: this.memberKey });
   }
 
   /** The members as last known, unless `fresh` asks the strand. */
@@ -126,8 +133,8 @@ export class ScoreStrand {
     return this.reading ??= (async () => {
       const began = Date.now();
       try {
-        const members = (await this.rows('select Key from Strand.Member')).map(r => String(r['Key']));
-        const managers = (await this.rows('select MemberKey from Strand.Manager')).map(r => String(r['MemberKey']));
+        const members = (await this.rows.read('select Key from Strand.Member')).map(r => String(r['Key']));
+        const managers = (await this.rows.read('select MemberKey from Strand.Manager')).map(r => String(r['MemberKey']));
         return (this.known = { members, managers });
       } finally {
         this.readAgainAt = Date.now() + (Date.now() - began > SLOW_MS ? RELAXED_MS : PROMPT_MS);
@@ -141,47 +148,50 @@ export class ScoreStrand {
   /** Records a one-time invitation to become a manager. Returns the private key that goes in the link. */
   async addManagerInvite(expiresAt: string): Promise<Result<string>> {
     const privateKey = generatePrivateKey('ed25519', 'base64url') as string;
-    const added = await this.insert('ManagerInvite', { Key: publicKeyOf(privateKey), ExpiresAt: expiresAt, SignerKey: this.memberKey });
+    const added = await this.rows.insert('ManagerInvite', { Key: publicKeyOf(privateKey), ExpiresAt: expiresAt, SignerKey: this.memberKey });
     return added.ok ? ok(privateKey) : added;
   }
 
   /** Uses a manager invitation. A manager's app then makes this member one. Refused as `conflict` if it was used before. */
   async claimManager(privateKey: string): Promise<Result> {
     const row: Row = { InviteKey: publicKeyOf(privateKey), MemberKey: this.memberKey };
-    const [claimed] = await this.rows('select MemberKey from App.ManagerClaim where InviteKey = ?', [row['InviteKey']!]);
+    const [claimed] = await this.rows.read('select MemberKey from App.ManagerClaim where InviteKey = ?', [row['InviteKey']!]);
     if (claimed) return claimed['MemberKey'] === this.memberKey ? ok(undefined) : fail('conflict', 'Someone else has used this invitation');
     const signature = signRow({ privateKeyB64: privateKey, publicKeyB64: String(row['InviteKey']) }, 'ManagerClaim', row);
-    return this.attempt(() => this.db.exec(
-      'insert into App.ManagerClaim (InviteKey, MemberKey, InviteSignature) values (?, ?, ?)', [...Object.values(row), signature] as SqlValue[]));
+    return this.rows.attempt(() => this.rows.db.exec(
+      'insert into App.ManagerClaim (InviteKey, MemberKey, InviteSignature) values (?, ?, ?)', [...Object.values(row), signature]));
   }
 
   /** Cancels a manager invitation that nobody has used. */
   withdrawManagerInvite(privateKey: string): Promise<Result> {
     const key = publicKeyOf(privateKey);
-    return this.attempt(() => this.db.exec(
+    return this.rows.attempt(() => this.rows.db.exec(
       'delete from App.ManagerInvite with context ManagerKey = ?, ManagerSignature = ? where Key = ?',
       [this.memberKey, signValues(this.me, withdrawInviteFields(key)), key]));
   }
 
   /** Members who have used a manager invitation, before it expired, and are not managers yet. */
   async waitingManagers(): Promise<string[]> {
-    const [claims, members, managers] = await Promise.all([
-      this.rows('select C.MemberKey as MemberKey, I.ExpiresAt as ExpiresAt from App.ManagerClaim C join App.ManagerInvite I on I.Key = C.InviteKey'),
-      this.memberKeys(), this.managerKeys(),
-    ]);
+    const claims = await this.rows.read(
+      'select C.MemberKey as MemberKey, I.ExpiresAt as ExpiresAt from App.ManagerClaim C join App.ManagerInvite I on I.Key = C.InviteKey');
     const now = this.now();
-    return [...new Set(claims.filter(c => String(c['ExpiresAt']) > now).map(c => String(c['MemberKey'])))]
-      .filter(key => members.includes(key) && !managers.includes(key));
+    const waiting = [...new Set(claims.filter(c => String(c['ExpiresAt']) > now).map(c => String(c['MemberKey'])))];
+    // Whoever has just joined may not be among the members as last known. Once each, since those who left never will be.
+    const known = await this.memberKeys();
+    const strangers = waiting.filter(key => !known.includes(key) && !this.askedAbout.has(key));
+    for (const key of strangers) this.askedAbout.add(key);
+    const { members, managers } = await this.membership(strangers.length > 0);
+    return waiting.filter(key => members.includes(key) && !managers.includes(key));
   }
 
   async players(): Promise<Player[]> {
-    return (await this.rows('select Id, KeeperKey, Name from App.Player order by Name, Id'))
+    return (await this.rows.read('select Id, KeeperKey, Name from App.Player order by Name, Id'))
       .map(r => ({ id: String(r['Id']), keeperKey: String(r['KeeperKey']), name: String(r['Name']) }));
   }
 
   /** Creates or renames a player this member keeps. Without `playerId`, the member's own. */
   setPlayerName(name: string, playerId = this.memberKey): Promise<Result> {
-    return this.replace('Player', { Id: playerId }, { KeeperKey: this.memberKey, Name: name.trim(), Avatar: null });
+    return this.rows.replace('Player', { Id: playerId }, { KeeperKey: this.memberKey, Name: name.trim(), Avatar: null });
   }
 
   /** Adds a player without a device, scored by this member. Returns its id. */
@@ -194,9 +204,10 @@ export class ScoreStrand {
   /** The time of the latest activity, score or finish, by the clocks of those who wrote them. */
   async lastActivity(): Promise<string | null> {
     const latest = await Promise.all([
-      this.rows('select max(CreatedAt) as At from App.Activity'),
-      this.rows('select max(At) as At from App.ScoreEntry'),
-      this.rows('select max(At) as At from App.ActivityEvent'),
+      this.rows.read('select max(CreatedAt) as At from App.Activity'),
+      this.rows.read('select max(At) as At from App.ScoreEntry'),
+      this.rows.read('select max(At) as At from App.ActivityEvent'),
+      this.rows.read('select max(At) as At from App.Answer'),
     ]);
     return latest.map(rows => rows[0]?.['At']).filter(at => typeof at === 'string').sort().at(-1) ?? null;
   }
@@ -205,9 +216,9 @@ export class ScoreStrand {
 
   async activities(): Promise<ActivitySummary[]> {
     const [activities, events, removals, members] = await Promise.all([
-      this.rows('select Id, Type, Name, CreatorKey, CreatedAt from App.Activity order by CreatedAt desc, Id'),
-      this.rows('select Id, ActivityId, Seq, Kind, MemberKey, At from App.ActivityEvent'),
-      this.rows('select ActivityId, MemberKey from App.ActivityRemoval where Removed = 1'),
+      this.rows.read('select Id, Type, Name, CreatorKey, CreatedAt from App.Activity order by CreatedAt desc, Id'),
+      this.rows.read('select Id, ActivityId, Seq, Kind, MemberKey, At from App.ActivityEvent'),
+      this.rows.read('select ActivityId, MemberKey from App.ActivityRemoval where Removed = 1'),
       this.memberKeys(),
     ]);
     return activities.map(a => {
@@ -225,24 +236,42 @@ export class ScoreStrand {
     });
   }
 
-  async createRegular(name: string, settings: RegularSettings): Promise<Result<string>> {
+  createRegular(name: string, settings: RegularSettings): Promise<Result<string>> {
+    return this.create('regular', name, settings);
+  }
+
+  createFeedback(name: string): Promise<Result<string>> { return this.create('feedback', name, {}); }
+
+  private async create(type: ActivityType, name: string, settings: object): Promise<Result<string>> {
     const id = this.makeId();
-    const created = await this.insert('Activity', {
-      Id: id, Type: 'regular', Name: name.trim(), Settings: JSON.stringify(settings),
+    const created = await this.rows.insert('Activity', {
+      Id: id, Type: type, Name: name.trim(), Settings: JSON.stringify(settings),
       CreatorKey: this.memberKey, CreatedAt: this.now(), Revision: 1,
     });
     return created.ok ? ok(id) : created;
   }
 
   /** Renames an activity and changes how it is ranked. Only its creator can. */
-  async updateRegular(activityId: string, name: string, settings: RegularSettings): Promise<Result> {
-    const [activity] = await this.rows('select Type, CreatorKey, CreatedAt, Settings from App.Activity where Id = ?', [activityId]);
+  updateRegular(activityId: string, name: string, settings: RegularSettings): Promise<Result> {
+    return this.updateActivity(activityId, name, current => {
+      // Settings that a newer app wrote, and this one doesn't know, are kept.
+      const { win: _win, target: _target, ...others } = current;
+      return { ...others, ...settings };
+    });
+  }
+
+  rename(activityId: string, name: string): Promise<Result> {
+    return this.updateActivity(activityId, name, current => current);
+  }
+
+  private async updateActivity(
+    activityId: string, name: string, change: (settings: Record<string, unknown>) => object,
+  ): Promise<Result> {
+    const [activity] = await this.rows.read('select Type, CreatorKey, CreatedAt, Settings from App.Activity where Id = ?', [activityId]);
     if (!activity) return fail('invalid-input', 'There is no such activity');
     if (activity['CreatorKey'] !== this.memberKey) return fail('not-creator', 'Only its creator can change an activity');
-    // Settings that a newer app wrote, and this one doesn't know, are kept.
-    const { win: _win, target: _target, ...others } = settingsObject(String(activity['Settings']));
-    return this.replace('Activity', { Id: activityId }, {
-      Type: String(activity['Type']), Name: name.trim(), Settings: JSON.stringify({ ...others, ...settings }),
+    return this.rows.replace('Activity', { Id: activityId }, {
+      Type: String(activity['Type']), Name: name.trim(), Settings: JSON.stringify(change(settingsObject(String(activity['Settings'])))),
       CreatorKey: this.memberKey, CreatedAt: String(activity['CreatedAt']),
     });
   }
@@ -251,9 +280,9 @@ export class ScoreStrand {
   reopen(activityId: string): Promise<Result> { return this.addEvent(activityId, 'reopen'); }
 
   private async addEvent(activityId: string, kind: 'finish' | 'reopen'): Promise<Result> {
-    const [latest] = await this.rows(
+    const [latest] = await this.rows.read(
       'select max(Seq) as Seq from App.ActivityEvent where ActivityId = ?', [activityId]);
-    return this.insert('ActivityEvent', {
+    return this.rows.insert('ActivityEvent', {
       Id: this.makeId(), ActivityId: activityId, Seq: Number(latest?.['Seq'] ?? 0) + 1, Kind: kind,
       MemberKey: this.memberKey, At: this.now(),
     });
@@ -261,7 +290,7 @@ export class ScoreStrand {
 
   /** Hides an activity from this member's list, or brings it back. */
   setRemoved(activityId: string, removed: boolean): Promise<Result> {
-    return this.replace('ActivityRemoval', { ActivityId: activityId, MemberKey: this.memberKey }, { Removed: removed ? 1 : 0 });
+    return this.rows.replace('ActivityRemoval', { ActivityId: activityId, MemberKey: this.memberKey }, { Removed: removed ? 1 : 0 });
   }
 
   /** Deletes an activity for everyone. Refused as `still-in-use` until every member has removed it. */
@@ -273,7 +302,7 @@ export class ScoreStrand {
       ...children.map(table => `delete from App.${table} where ActivityId = :id;`),
       'delete from App.Activity where Id = :id;',
     ];
-    return this.attempt(() => this.db.exec(`begin; ${statements.join(' ')} commit;`, { id: activityId }));
+    return this.rows.attempt(() => this.rows.db.exec(`begin; ${statements.join(' ')} commit;`, { id: activityId }));
   }
 
   // ── Regular scoring ─────────────────────────────────────────────────────────
@@ -282,14 +311,14 @@ export class ScoreStrand {
   async regular(activityId: string): Promise<RegularActivity | null> {
     const where = 'where ActivityId = ?';
     const [activity, memberKeys, players, participation, entries, verifications, proofs, events] = await Promise.all([
-      this.rows('select Settings from App.Activity where Id = ?', [activityId]),
+      this.rows.read('select Settings from App.Activity where Id = ?', [activityId]),
       this.memberKeys(),
       this.players(),
-      this.rows(`select PlayerId, Suspended from App.Participation ${where}`, [activityId]),
-      this.rows(`select PlayerId, Round, Revision, Points, At from App.ScoreEntry ${where}`, [activityId]),
-      this.rows(`select PlayerId, Round, Revision, VerifierKey, Step, Confirmed, At from App.Verification ${where}`, [activityId]),
-      this.rows(`select Id, PlayerId, Round, Revision, Photo, At from App.Proof ${where}`, [activityId]),
-      this.rows(`select Id, Seq, Kind, MemberKey, At from App.ActivityEvent ${where}`, [activityId]),
+      this.rows.read(`select PlayerId, Suspended from App.Participation ${where}`, [activityId]),
+      this.rows.read(`select PlayerId, Round, Revision, Points, At from App.ScoreEntry ${where}`, [activityId]),
+      this.rows.read(`select PlayerId, Round, Revision, VerifierKey, Step, Confirmed, At from App.Verification ${where}`, [activityId]),
+      this.rows.read(`select Id, PlayerId, Round, Revision, Photo, At from App.Proof ${where}`, [activityId]),
+      this.events(activityId),
     ]);
     if (!activity[0]) return null;
     return {
@@ -310,7 +339,7 @@ export class ScoreStrand {
         id: String(r['Id']), playerId: String(r['PlayerId']), round: Number(r['Round']), revision: Number(r['Revision']),
         photo: String(r['Photo']), at: String(r['At']),
       })).sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0)),
-      events: events.map(toEvent),
+      events,
     };
   }
 
@@ -322,8 +351,8 @@ export class ScoreStrand {
   /** An activity's name, data and sheet, or null if there is no such activity. */
   async game(activityId: string, hidden: readonly string[] = []): Promise<Game | null> {
     const [named, removal, activity] = await Promise.all([
-      this.rows('select Name, CreatorKey from App.Activity where Id = ?', [activityId]),
-      this.rows('select Removed from App.ActivityRemoval where ActivityId = ? and MemberKey = ?', [activityId, this.memberKey]),
+      this.rows.read('select Name, CreatorKey from App.Activity where Id = ?', [activityId]),
+      this.rows.read('select Removed from App.ActivityRemoval where ActivityId = ? and MemberKey = ?', [activityId, this.memberKey]),
       this.regular(activityId),
     ]);
     if (!activity || !named[0]) return null;
@@ -336,17 +365,29 @@ export class ScoreStrand {
     };
   }
 
+  /** A feedback activity as a screen shows it, or null if there is no such activity. */
+  async feedbackActivity(activityId: string): Promise<FeedbackGame | null> {
+    const [named, removal, view, players] = await Promise.all([
+      this.rows.read('select Name from App.Activity where Id = ?', [activityId]),
+      this.rows.read('select Removed from App.ActivityRemoval where ActivityId = ? and MemberKey = ?', [activityId, this.memberKey]),
+      this.feedback.view(activityId),
+      this.players(),
+    ]);
+    if (!view || !named[0]) return null;
+    return { ...view, name: String(named[0]['Name']), removed: Number(removal[0]?.['Removed'] ?? 0) === 1, players };
+  }
+
   /** Enters or changes a score, or clears it with null. */
   async setScore(activityId: string, playerId: string, round: number, points: number | null): Promise<Result> {
     if (points !== null && !Number.isSafeInteger(points)) return fail('invalid-input', 'A score must be a whole number');
-    if (await this.isFinished(activityId)) return fail('activity-finished', 'The activity is finished');
-    return this.retrying(async () => {
-      const [latest] = await this.rows(
+    if (isFinished(await this.events(activityId))) return fail('activity-finished', 'The activity is finished');
+    return this.rows.retrying(async () => {
+      const [latest] = await this.rows.read(
         'select max(Revision) as Revision from App.ScoreEntry where ActivityId = ? and PlayerId = ? and Round = ?',
         [activityId, playerId, round]);
       const revision = Number(latest?.['Revision'] ?? 0) + 1;
       if (points === null && revision === 1) return fail('no-score', 'There is no score to clear');
-      return this.insert('ScoreEntry', {
+      return this.rows.insert('ScoreEntry', {
         ActivityId: activityId, PlayerId: playerId, Round: round, Revision: revision, Points: points, At: this.now(),
       });
     });
@@ -361,13 +402,13 @@ export class ScoreStrand {
       ActivityId: activityId, PlayerId: playerId, Round: cell.round, Revision: cell.revision + 1, Points: 0, At: at,
     }));
     if (!rows.length) return ok(0);
-    const filled = await this.insertAll('ScoreEntry', rows);
+    const filled = await this.rows.insertAll('ScoreEntry', rows);
     return filled.ok ? ok(rows.length) : filled;
   }
 
   /** Adds a stand-in to an activity, or suspends or resumes any player this member keeps. */
   setParticipation(activityId: string, playerId: string, suspended: boolean): Promise<Result> {
-    return this.replace('Participation', { ActivityId: activityId, PlayerId: playerId }, { Suspended: suspended ? 1 : 0 });
+    return this.rows.replace('Participation', { ActivityId: activityId, PlayerId: playerId }, { Suspended: suspended ? 1 : 0 });
   }
 
   /**
@@ -377,14 +418,14 @@ export class ScoreStrand {
   async setVerified(
     activityId: string, playerId: string, round: number, revision: number, confirmed: boolean,
   ): Promise<Result> {
-    return this.retrying(async () => {
-      const [latest] = await this.rows(
+    return this.rows.retrying(async () => {
+      const [latest] = await this.rows.read(
         `select Step, Confirmed from App.Verification
          where ActivityId = ? and PlayerId = ? and Round = ? and Revision = ? and VerifierKey = ?
          order by Step desc limit 1`,
         [activityId, playerId, round, revision, this.memberKey]);
       if ((Number(latest?.['Confirmed'] ?? 0) === 1) === confirmed) return ok(undefined);
-      return this.insert('Verification', {
+      return this.rows.insert('Verification', {
         ActivityId: activityId, PlayerId: playerId, Round: round, Revision: revision, VerifierKey: this.memberKey,
         Step: Number(latest?.['Step'] ?? 0) + 1, Confirmed: confirmed ? 1 : 0, At: this.now(),
       });
@@ -400,7 +441,7 @@ export class ScoreStrand {
     } catch (error) {
       return refusal(error);
     }
-    return this.insert('Proof', {
+    return this.rows.insert('Proof', {
       Id: this.makeId(), ActivityId: activityId, PlayerId: playerId, Round: round, Revision: revision, Photo: photo, At: this.now(),
     });
   }
@@ -415,78 +456,16 @@ export class ScoreStrand {
     }
   }
 
-  private async isFinished(activityId: string): Promise<boolean> {
-    return isFinished((await this.rows(
-      'select Id, Seq, Kind, MemberKey, At from App.ActivityEvent where ActivityId = ?', [activityId])).map(toEvent));
-  }
-
-  // ── Writing ─────────────────────────────────────────────────────────────────
-
-  private insert(table: SignedTable, row: Row, unsigned: Row = {}): Promise<Result> {
-    return this.insertAll(table, [row], unsigned);
-  }
-
-  /** One statement, so all the rows are written or none. */
-  private insertAll(table: SignedTable, rows: Row[], unsigned: Row = {}): Promise<Result> {
-    const columns = [...SIGNED_COLUMNS[table], ...Object.keys(unsigned), 'Signature'];
-    const values = rows.flatMap(row => [
-      ...SIGNED_COLUMNS[table].map(c => row[c]!), ...Object.values(unsigned), signRow(this.me, table, row),
-    ]);
-    const tuple = `(${columns.map(() => '?').join(', ')})`;
-    const write = (): Promise<unknown> => this.db.exec(
-      `insert into App.${table} (${columns.join(', ')}) values ${rows.map(() => tuple).join(', ')}`,
-      values as SqlValue[],
-    );
-    if (table !== 'ScoreEntry') return this.attempt(write);
-    const scores = rows.map(row => ({
-      activityId: String(row['ActivityId']), playerId: String(row['PlayerId']), round: Number(row['Round']),
-    }));
-    return this.attempt(() => this.follow(scores, write));
-  }
-
-  /** Writes the row with this key and one revision more than it has, creating it if it isn't there. */
-  private replace(table: SignedTable, key: Row, values: Row, unsigned: Row = {}): Promise<Result> {
-    const where = Object.keys(key).map(c => `${c} = ?`).join(' and ');
-    return this.retrying(async () => {
-      const [current] = await this.rows(
-        `select Revision from App.${table}${where && ` where ${where}`}`, Object.values(key));
-      const row: Row = { ...key, ...values, Revision: Number(current?.['Revision'] ?? 0) + 1 };
-      if (!current) return this.insert(table, row, unsigned);
-      const set: Row = { ...values, Revision: row['Revision']!, ...unsigned, Signature: signRow(this.me, table, row) };
-      return this.attempt(() => this.db.exec(
-        `update App.${table} set ${Object.keys(set).map(c => `${c} = ?`).join(', ')}${where && ` where ${where}`}`,
-        [...Object.values(set), ...Object.values(key)] as SqlValue[],
-      ));
-    });
-  }
-
-  private async attempt(write: () => Promise<unknown>): Promise<Result> {
-    try {
-      await write();
-      return ok(undefined);
-    } catch (error) {
-      return refusal(error);
-    }
-  }
-
-  /** Another of this person's devices may take the next revision first. Read again and retry. */
-  private async retrying(write: () => Promise<Result>): Promise<Result> {
-    for (let attempt = 1; ; attempt++) {
-      const result = await write();
-      if (result.ok || result.error.kind !== 'conflict' || attempt === ATTEMPTS) return result;
-    }
-  }
-
-  private async rows(sql: string, params: ColumnValue[] = []): Promise<Record<string, SqlValue>[]> {
-    const rows: Record<string, SqlValue>[] = [];
-    for await (const row of this.db.eval(sql, params as SqlValue[])) rows.push(row as Record<string, SqlValue>);
-    return rows;
+  /** When an activity was finished or reopened, and by whom. */
+  async events(activityId: string): Promise<ActivityEvent[]> {
+    return (await this.rows.read(
+      'select Id, Seq, Kind, MemberKey, At from App.ActivityEvent where ActivityId = ?', [activityId])).map(toEvent);
   }
 }
 
 const publicKeyOf = (privateKey: string): string => getPublicKey(privateKey, 'ed25519', 'base64url', 'base64url') as string;
 
-const toEvent = (r: Record<string, SqlValue>) => ({
+const toEvent = (r: Read) => ({
   id: String(r['Id']), seq: Number(r['Seq']), kind: r['Kind'] as 'finish' | 'reopen',
   memberKey: String(r['MemberKey']), at: String(r['At']),
 });

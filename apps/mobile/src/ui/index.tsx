@@ -87,14 +87,14 @@ export function Field({ label, note, ...props }: TextInputProps & { label: strin
 }
 
 /** One of several choices, only one of which is on. */
-export function Choices<T extends string>({ label, value, options, onChange }: {
-  label: string; value: T; options: { value: T; label: string }[]; onChange: (value: T) => void;
+export function Choices<T extends string>({ label, value, options, onChange, vertical, testID }: {
+  label: string; value: T; options: { value: T; label: string }[]; onChange: (value: T) => void; vertical?: boolean; testID?: string;
 }) {
   const c = useColors();
   return (
     <View style={styles.field}>
       <Txt>{label}</Txt>
-      <View style={[styles.choices, { borderColor: c.border }]} accessibilityRole="radiogroup" accessibilityLabel={label}>
+      <View style={[styles.choices, vertical && styles.column, { borderColor: c.border }]} accessibilityRole="radiogroup" accessibilityLabel={label}>
         {options.map(option => {
           const on = option.value === value;
           return (
@@ -103,7 +103,8 @@ export function Choices<T extends string>({ label, value, options, onChange }: {
               accessibilityRole="radio"
               accessibilityState={{ checked: on }}
               onPress={() => onChange(option.value)}
-              style={[styles.choice, { backgroundColor: on ? c.accent : c.surface }]}
+              testID={testID && `${testID}-${option.value}`}
+              style={[styles.choice, vertical && styles.choiceRow, { backgroundColor: on ? c.accent : c.surface }]}
             >
               <Text style={[styles.buttonText, { color: on ? c.onAccent : c.text }]}>{option.label}</Text>
             </Pressable>
@@ -185,6 +186,8 @@ const styles = StyleSheet.create({
   field: { gap: 6 },
   input: { fontSize: 17, borderWidth: 1, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 12, minHeight: 50 },
   choices: { flexDirection: 'row', borderWidth: 1, borderRadius: 12, overflow: 'hidden' },
+  column: { flexDirection: 'column' },
+  choiceRow: { flex: 0, alignItems: 'flex-start', paddingHorizontal: 14 },
   choice: { flex: 1, minHeight: 48, alignItems: 'center', justifyContent: 'center', padding: 8 },
   row: { borderWidth: StyleSheet.hairlineWidth, borderRadius: 12, padding: 14, gap: 10 },
   rowTop: { flexDirection: 'row', alignItems: 'center', gap: 10 },

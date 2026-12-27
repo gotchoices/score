@@ -11,6 +11,11 @@ export type ErrorKind =
   /** There is no such score, or it was cleared. */
   | 'no-score'
   | 'activity-finished'
+  | 'topic-closed'
+  /** The topic takes one answer from each person. */
+  | 'already-answered'
+  /** This person is no longer on the strand. */
+  | 'not-member'
   /** Another member still has the activity. */
   | 'still-in-use'
   | 'invalid-input'
@@ -31,6 +36,8 @@ const RULES: [RegExp, ErrorKind][] = [
   [/\b(ByManager|CreatorIsManager|WithdrawnByManager)\b/, 'not-manager'],
   [/\bNotOwnEntry\b/, 'own-entry'],
   [/\bNotCleared\b/, 'no-score'],
+  [/\bOneTimeIsFinal\b/, 'already-answered'],
+  [/\bKeyFitsTopic\b/, 'not-member'],
   [/\bPurgeAgreed\b/, 'still-in-use'],
   [/\bByCreator\b/, 'not-creator'],
   [/\b(ByKeeper|ByMember|ByVerifier|ByInvitee|IdentityFixed)\b/, 'not-keeper'],

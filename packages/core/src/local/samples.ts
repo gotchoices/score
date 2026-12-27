@@ -12,6 +12,12 @@ export const carla = member('carla', 'Carla');
 export const dan = member('dan', 'Dan');
 export const grandpaJoe: Player = { id: 'stand-in-joe', keeperKey: 'bob', name: 'Grandpa Joe' };
 
+/** Story 13. Sam is the first student. */
+export const teacher = member('rivera', 'Ms. Rivera');
+const STUDENTS = ['Sam', 'Ana', 'Ben', 'Chloe', 'Diego', 'Ella', 'Finn', 'Grace'];
+export const classOf = (size: number): Player[] =>
+  Array.from({ length: size }, (_, i) => member(STUDENTS[i]?.toLowerCase() ?? `student-${i + 1}`, STUDENTS[i] ?? `Student ${i + 1}`));
+
 const START = Date.UTC(2026, 11, 25, 19, 0);
 const minutesIn = (minutes: number): string => new Date(START + minutes * 60_000).toISOString();
 

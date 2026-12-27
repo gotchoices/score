@@ -219,3 +219,85 @@ test('a cadron is added from its code once approved, and can be removed', async 
   await press('remove-cadron');
   await until(() => !texts().some(t => t.includes('home.example.org')));
 });
+
+const openFeedback = async (viewer: string, feedback: SampleOptions['feedback'] = true) => {
+  await open({ feedback, viewer });
+  await press('strand-row');
+  await press('game-row');
+  await until(() => byId('topic-1'));
+};
+/** Presses something on the card of one topic, by its place in the list. */
+async function pressOn(position: number, testID: string) {
+  const target = await until(() => app.root.findAll(n => n.props.testID === `topic-${position}`)[0]
+    ?.findAll(n => n.props.testID === testID && n.props.onPress && !n.props.disabled).at(-1));
+  await act(async () => { target.props.onPress(); });
+}
+
+test('a student answers: once where it is final, and as often as needed where it is not', async () => {
+  await openFeedback('sam');
+  await sees(strings.feedback.namedNote);
+  await pressOn(1, 'answer-0');
+  await sees('Your answer: No');
+  expect(Alert.alert).toHaveBeenCalledWith(strings.feedback.final, strings.feedback.finalBody('No'), expect.anything(), expect.anything());
+  await pressOn(2, 'answer-0');
+  await sees('Counts until');
+  await sees('6 answers');
+  await pressOn(2, 'answer-4');
+  await until(() => app.root.findAll(n => n.props.testID === 'answer-4' && n.props.accessibilityState?.checked).length > 0);
+  await sees('6 answers');
+  expect(byId('manage-1')).toBeUndefined();
+});
+
+test('a hand goes up with a comment, and only its owner is offered to lower it', async () => {
+  await openFeedback('sam');
+  await pressOn(3, 'hand-button');
+  await type('hand-comment', 'What is a numerator?');
+  await press('hand-raise');
+  await sees('2 hands up');
+  await sees('What is a numerator?');
+  await pressOn(3, 'hand-button');
+  await sees('1 hand up');
+});
+
+test('the teacher sees who gave a named answer, and only totals for an anonymous one', async () => {
+  await openFeedback('rivera');
+  await seesCell('No: 1. Diego');
+  await sees('5 answers');
+  expect(labels().filter(l => l.includes('from Slow down')).every(l => /: \d+$/.test(l))).toBe(true);
+});
+
+test('an anonymous result waits for enough answers', async () => {
+  await openFeedback('rivera', 'unanswered');
+  await sees(strings.feedback.tooFew(0, 3));
+});
+
+test('the teacher adds a topic from its text and kind, then closes and rewords it', async () => {
+  await openFeedback('rivera');
+  await press('add-topic');
+  await press('topic-kind-choice');
+  await type('topic-prompt', 'Which next?');
+  await type('topic-options', 'Maps\n\n Time \n');
+  await press('save-topic');
+  await until(() => byId('topic-4'));
+  await sees('Which next?');
+  const topicNow = async () => (await model.strand('sample')!.feedbackActivity((await model.strand('sample')!.activities())[0]!.id))!.topics[3]!.topic;
+  expect(await topicNow()).toMatchObject({ kind: 'choice', isOpen: true, oneTime: true, anonymous: false, settings: { options: ['Maps', 'Time'] } });
+  await press('manage-4');
+  await press('toggle-topic');
+  await until(async () => !(await topicNow()).isOpen);
+  await press('manage-4');
+  await press('reword-topic');
+  await type('topic-wording', 'What next?');
+  await press('save-wording');
+  await until(async () => (await topicNow()).prompt === 'What next?');
+});
+
+test('a manager can create a feedback activity', async () => {
+  await open({ viewer: 'ann' });
+  await press('strand-row');
+  await press('new-game');
+  await press('activity-type-feedback');
+  await type('game-name', 'Tuesday');
+  await press('create-game');
+  await sees(strings.feedback.empty);
+});

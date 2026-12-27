@@ -53,5 +53,5 @@ Context: Ms. Rivera has 28 students with phones, tablets and laptops. Ms. Rivera
 
 ## Open
 
-- Rewording a topic after people have answered could change what their answers mean. Suggested: allow it, and mark the topic as reworded.
+- Rewording a topic after people have answered could change what their answers mean. Built that way: it is allowed, and the topic is marked as reworded.
 - Can the teacher save a set of topics for the next lesson? Not in the design. Suggested: later.

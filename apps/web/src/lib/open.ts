@@ -1,6 +1,7 @@
 import type { ScoreModel } from '@score/core';
 
-/** Builds made for testing can be opened on a sample game: `?sample=fridayRummy`, or `none` for a first visit. */
+/** Builds made for testing can be opened on a sample game: `?sample=fridayRummy`, `feedback` for a class,
+ * or `none` for a first visit. `as` says whose browser it is. */
 const SAMPLES = import.meta.env.DEV || import.meta.env.VITE_SAMPLES === '1';
 
 export async function sampleModel(): Promise<ScoreModel | null> {
@@ -9,7 +10,8 @@ export async function sampleModel(): Promise<ScoreModel | null> {
   if (!name) return null;
   const { createSampleModel, samples } = await import('@score/core/local');
   if (name === 'none') return createSampleModel({ game: null, profileName: null });
+  const viewer = new URLSearchParams(location.search).get('as') ?? undefined;
+  if (name === 'feedback') return createSampleModel({ feedback: true, ...(viewer ? { viewer } : {}) });
   const game = samples[name as 'fridayRummy'];
-  const viewer = new URLSearchParams(location.search).get('as') ?? 'bob';
-  return game ? createSampleModel({ game, viewer }) : null;
+  return game ? createSampleModel({ game, viewer: viewer ?? 'bob' }) : null;
 }

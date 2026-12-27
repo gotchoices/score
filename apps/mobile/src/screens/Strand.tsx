@@ -1,6 +1,7 @@
 import type { ActivitySummary } from '@score/core';
 import { strings } from '@score/resources';
 import React, { useEffect, useLayoutEffect, useState } from 'react';
+import { Alert } from 'react-native';
 import { confirm, report, useModel, useStrandData } from '../model';
 import type { ScreenProps } from '../navigation/types';
 import { StatusBanner } from '../StatusBanner';
@@ -44,9 +45,14 @@ export function Strand({ navigation, route }: ScreenProps<'Strand'>) {
   if (!data) return <><StatusBanner strandId={strandId} /><Page><Busy text={strings.strands.opening} /></Page></>;
   const isManager = data.managers.includes(data.me);
   const managerNames = data.players.filter(p => p.id === p.keeperKey && data.managers.includes(p.id)).map(p => p.name);
+  const open = (a: ActivitySummary) => {
+    if (a.type === 'regular') navigation.navigate('Sheet', { strandId, activityId: a.id });
+    else if (a.type === 'feedback') navigation.navigate('Feedback', { strandId, activityId: a.id });
+    else Alert.alert(strings.strand.unknown);
+  };
   const row = (a: ActivitySummary) => (
-    <Row key={a.id} title={a.name} detail={`${a.finished ? strings.strand.finished : strings.strand.inProgress} · ${dateText(a.createdAt)}`}
-      onPress={() => navigation.navigate('Sheet', { strandId, activityId: a.id })} testID="game-row" />
+    <Row key={a.id} title={a.name} testID="game-row" onPress={() => open(a)}
+      detail={[a.type === 'feedback' && strings.strand.feedback, a.finished ? strings.strand.finished : strings.strand.inProgress, dateText(a.createdAt)].filter(Boolean).join(' · ')} />
   );
   const kept = data.activities.filter(a => !a.removed);
   const removed = data.activities.filter(a => a.removed);

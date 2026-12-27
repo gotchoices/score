@@ -1,6 +1,6 @@
 # Status
 
-**The Android app keeps score. People can start a strand, invite others, play, correct and verify scores, keep score for a stand-in, step away and leave. Three phones have played a round with no computer involved. The web app does the same, but can't be published until the relay accepts secure connections. It works best when the strand's creator has a [cadron](Sereus.md#a-cadron-instead-of-a-relay). Next: manual testing, and faster joining for groups.**
+**The Android app keeps score. People can start a strand, invite others, play, correct and verify scores, keep score for a stand-in, step away and leave. Three phones have played a round with no computer involved. It also does feedback: topics that people answer by name or anonymously. Feedback has not been tried on phones yet. The web app does all of this, but can't be published until the relay accepts secure connections. It works best when the strand's creator has a [cadron](Sereus.md#a-cadron-instead-of-a-relay). Next: manual testing, and faster joining for groups.**
 
 ## Stages
 
@@ -28,7 +28,7 @@ Each stage ends with something that works. Releases can be cut after any stage f
 - [x] Signing with a member's Sereus key
 - [x] Backend for regular scoring: queries and signed writes, tested on a local database
 - [x] Backend for photos and manager invitations
-- [ ] Backend for feedback
+- [x] Backend for feedback
 - [x] Link the core into the mobile app
 - [x] Link the core into the web app
 
@@ -71,9 +71,10 @@ Done in Node and with throwaway screens, before building much UI.
 
 ### 7. Feedback
 - [ ] Load test with 30 to 100 parties
-- [ ] Topics and answers
-- [ ] Anonymous topics
-- [ ] Live totals for the presenter, and topics in the presentation view
+- [x] Topics and answers (mobile and web), tested with sample data and on a live strand of two computers
+- [x] Anonymous topics
+- [x] Live totals for the presenter, and topics in the presentation view (web)
+- [ ] Try it on phones, with several people
 
 ### 8. Release preparation
 - [ ] Android release: test build published with the real key ([how](../apps/mobile/README.md#release)); not in a store

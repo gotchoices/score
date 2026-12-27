@@ -48,8 +48,8 @@ export type LeaveResult =
 /** Changes this device has saved and not yet delivered. */
 export interface Unsent {
   count: number;
-  /** The scores among them, as `scoreKey` names them. */
-  scores: ReadonlySet<string>;
+  /** The scores among them, as `scoreKey` names them, and the topics whose answers are among them. */
+  items: ReadonlySet<string>;
   /** Changes the strand would not accept, which have been undone here. */
   refused: number;
   /** Changes have waited a while although this device is connected: too few of the others can be reached. */

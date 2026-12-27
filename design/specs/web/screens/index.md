@@ -10,8 +10,11 @@ Each follows the mobile screen of the same name ([mobile screens](../../mobile/s
 | Strand | `/s/:id` | 02, 12 | Says once that this browser keeps the person's place |
 | Invite | `/s/:id/invite` | 02, 03 | Copies the link |
 | Members | `/s/:id/members` | 02, 12 | |
-| New game, change a game | `/s/:id/game/new`, `/s/:id/game/:game/edit` | 04, 06 | |
+| New activity, change a game | `/s/:id/game/new`, `/s/:id/game/:game/edit` | 04, 06 | |
 | Score sheet | `/s/:id/game/:game` | 04, 05, 06, 08, 09, 10, 12 | A table that uses the full width. A round can be entered from the keyboard alone. Photos open in a dialog |
 | Players | `/s/:id/game/:game/players` | 06, 08 | |
 | Presentation view | `/s/:id/game/:game/present` | web 03 | Web only. Large, best first, no controls. Escape leaves |
+| Feedback, change its name | `/s/:id/feedback/:activity`, `…/edit` | 13, 14 | |
+| Add a topic | `/s/:id/feedback/:activity/topic` | 13 | |
+| Presentation view of feedback | `/s/:id/feedback/:activity/present` | web 03 | Web only. Starts by choosing the topics, and whether to show names. Nothing is shown until then. Escape leaves |
 | Settings | `/settings` | | |

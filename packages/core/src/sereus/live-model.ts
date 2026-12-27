@@ -4,10 +4,12 @@ import {
 } from '@serfab/cadre-core';
 import { attachStrandWhenWritable } from '@serfab/cadre-core/edge-node';
 import { fail, ok, refusal, type Result } from '../backend/result.js';
-import { type FollowScores, type PhotoStore, ScoreStrand } from '../backend/score-strand.js';
+import type { AnswerKeys } from '../backend/feedback-topics.js';
+import { type PhotoStore, ScoreStrand } from '../backend/score-strand.js';
+import type { FollowWrites } from '../backend/signed-rows.js';
 import { Listeners } from '../app/listeners.js';
 import {
-  type Invitation, type JoinErrorKind, type JoinResult, type JoinStage, type LeaveResult, type ModelStatus, scoreKey,
+  type Invitation, type JoinErrorKind, type JoinResult, type JoinStage, type LeaveResult, type ModelStatus,
   type ScoreModel, type StrandSummary, type Unsent,
 } from '../app/score-model.js';
 import { DeviceRecords, type KnownStrand, type TextStore } from '../app/store.js';
@@ -20,7 +22,7 @@ import type { NodeHost } from './node-host.js';
 
 const TABLES = [
   'App.StrandInfo', 'App.Player', 'App.Activity', 'App.ActivityEvent', 'App.ActivityRemoval', 'App.Participation',
-  'App.ScoreEntry', 'App.Verification', 'App.Proof', 'App.ManagerClaim', 'Strand.Member', 'Strand.Manager',
+  'App.ScoreEntry', 'App.Verification', 'App.Proof', 'App.ManagerClaim', 'App.Topic', 'App.Answer', 'Strand.Member', 'Strand.Manager',
 ];
 /** Reads again this often, for changes that arrive without an event: while a screen is watching, and otherwise. */
 const BACKSTOP_MS = 4000;
@@ -33,7 +35,7 @@ const JOIN_RETRY_MS = 2500;
 const DRAIN_MS = 15_000;
 const PHOTO_TIMEOUT_MS = 30_000;
 
-const NOTHING_UNSENT: Unsent = { count: 0, scores: new Set(), refused: 0, held: false };
+const NOTHING_UNSENT: Unsent = { count: 0, items: new Set(), refused: 0, held: false };
 /** After someone vanishes, the first score can take 15 s to be accepted without them (docs/Sereus.md). */
 const HELD_AFTER_MS = 20_000;
 const wait = (ms: number): Promise<void> => new Promise(resolve => { setTimeout(resolve, ms); });
@@ -45,8 +47,8 @@ interface OpenStrand {
   strand: ScoreStrand;
 }
 
-export function createLiveModel(host: NodeHost, store: TextStore, defaultRelay: string): ScoreModel {
-  const records = new DeviceRecords(store);
+export function createLiveModel(host: NodeHost, store: TextStore, defaultRelay: string, secrets?: TextStore): ScoreModel {
+  const records = new DeviceRecords(store, secrets);
   const listeners = new Listeners();
   const cadre = createCadreClient(host.cadre);
   /** Member invitations by strand. Each names the cadrons there were when it was made. */
@@ -63,7 +65,7 @@ export function createLiveModel(host: NodeHost, store: TextStore, defaultRelay: 
   let loaded: Promise<void> | null = null;
   let wired = false;
 
-  const load = (): Promise<void> => (loaded ??= records.load().then(refreshSummaries));
+  const load = (): Promise<void> => (loaded ??= records.load().then(refreshSummaries).catch(error => { loaded = null; throw error; }));
 
   function refreshSummaries(): void {
     const next = records.get('strands')
@@ -108,25 +110,26 @@ export function createLiveModel(host: NodeHost, store: TextStore, defaultRelay: 
     failed.delete(id);
     refused.delete(id);
     await records.set('strands', records.get('strands').filter(s => s.id !== id));
+    const { [id]: _keys, ...answerKeys } = records.get('answerKeys');
+    if (_keys) await records.set('answerKeys', answerKeys);
     await records.set('joined', Object.fromEntries(Object.entries(records.get('joined')).filter(([, strandId]) => strandId !== id)));
     refreshSummaries();
   }
 
-  // ── Following unsent scores ─────────────────────────────────────────────────
+  // ── Following unsent scores and answers ─────────────────────────────────────────────────
 
   const queueOf = (strandId: string) => host.node?.getStrand(strandId)?.database?.offline;
 
   /** Finds the transaction a write made by comparing the queue before and after. Writes are taken in turn. */
-  function follower(strandId: string): FollowScores {
+  function follower(strandId: string): FollowWrites {
     let turn: Promise<unknown> = Promise.resolve();
-    return (scores, write) => {
+    return (items, write) => {
       const run = async (): Promise<void> => {
         const before = new Set(queueOf(strandId)?.entries().map(e => e.transactionId));
         await write();
         const added = queueOf(strandId)?.entries().filter(e => !before.has(e.transactionId)) ?? [];
         if (!added.length) return;
-        const keys = scores.map(s => scoreKey(s.activityId, s.playerId, s.round));
-        await records.set('unsent', { ...records.get('unsent'), ...Object.fromEntries(added.map(e => [e.transactionId, keys])) });
+        await records.set('unsent', { ...records.get('unsent'), ...Object.fromEntries(added.map(e => [e.transactionId, items])) });
         listeners.notify();
       };
       const result = turn.then(run);
@@ -134,6 +137,14 @@ export function createLiveModel(host: NodeHost, store: TextStore, defaultRelay: 
       return result;
     };
   }
+
+  const answerKeysOf = (strandId: string): AnswerKeys => ({
+    get: topicId => records.get('answerKeys')[strandId]?.[topicId],
+    async save(topicId, privateKey) {
+      const all = records.get('answerKeys');
+      await records.set('answerKeys', { ...all, [strandId]: { ...all[strandId], [topicId]: privateKey } });
+    },
+  });
 
   /** Photos go through whichever database the strand has now. */
   const photosOf = (strandId: string): PhotoStore => {
@@ -170,8 +181,8 @@ export function createLiveModel(host: NodeHost, store: TextStore, defaultRelay: 
   const confirming = new Set<string>();
 
   function settled(transactionId: string): void {
-    const { [transactionId]: scores, ...rest } = records.get('unsent');
-    if (scores) void records.set('unsent', rest);
+    const { [transactionId]: items, ...rest } = records.get('unsent');
+    if (items) void records.set('unsent', rest);
   }
 
   /** Notices changes that stay in the queue, and when they start to move again. */
@@ -205,7 +216,7 @@ export function createLiveModel(host: NodeHost, store: TextStore, defaultRelay: 
     const key = await node.getControlDatabase()?.queryStrandPartyKey(strandId);
     if (!key) return null;
     const strand = new ScoreStrand(
-      instance.database.getDatabase(), strandMemberKeyPair(key), newId, () => new Date().toISOString(), follower(strandId), photosOf(strandId));
+      instance.database.getDatabase(), strandMemberKeyPair(key), newId, () => new Date().toISOString(), follower(strandId), photosOf(strandId), answerKeysOf(strandId));
     open.set(strandId, { database: instance.database, strand });
     // For the list. Sereus ends the subscription when it closes this database.
     instance.database.watchTables(TABLES, () => summarize(strandId).catch(() => undefined), {
@@ -466,8 +477,8 @@ export function createLiveModel(host: NodeHost, store: TextStore, defaultRelay: 
       const entries = queueOf(strandId)?.entries() ?? [];
       const undone = refused.get(strandId) ?? 0;
       if (!entries.length && !undone) return NOTHING_UNSENT;
-      const scores = records.get('unsent');
-      return { count: entries.length, scores: new Set(entries.flatMap(e => scores[e.transactionId] ?? [])), refused: undone, held: held.has(strandId) };
+      const items = records.get('unsent');
+      return { count: entries.length, items: new Set(entries.flatMap(e => items[e.transactionId] ?? [])), refused: undone, held: held.has(strandId) };
     },
     clearRefused(strandId) {
       refused.delete(strandId);

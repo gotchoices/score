@@ -10,6 +10,7 @@
   import Header from '$lib/components/Header.svelte';
   import ScoreDetails from '$lib/components/ScoreDetails.svelte';
   import StatusBanner from '$lib/components/StatusBanner.svelte';
+  import { setFinished, setRemoved } from '$lib/activity';
   import { paths } from '$lib/paths';
   import { confirm, gameData, live, report } from '$lib/session.svelte';
 
@@ -20,7 +21,7 @@
   const data = gameData(() => id, () => activityId);
   const game = $derived(data.data);
   const strand = $derived(live().strand(id));
-  const unsent = $derived(live().unsent(id).scores);
+  const unsent = $derived(live().unsent(id).items);
   let open = $state.raw<Open>(null);
   let nextButton = $state<HTMLButtonElement>();
 
@@ -56,10 +57,9 @@
     // Enter opens the next round, so a whole game can be entered from the keyboard.
     if (!following) setTimeout(() => nextButton?.focus());
   };
-  const setFinished = async (finished: boolean) => {
+  const finishGame = async (finished: boolean) => {
     open = null;
-    if (!strand || (finished && !(await confirm(strings.sheet.finish, strings.sheet.finishBody, strings.sheet.finish)))) return;
-    report(await (finished ? strand.finish(activityId) : strand.reopen(activityId)));
+    if (strand) await setFinished(strand, activityId, finished);
     await data.reload();
   };
   const fill = async (column: Column) => {
@@ -70,18 +70,9 @@
     report(await strand.fillBlanks(activityId, column.player.id));
     await data.reload();
   };
-  const setRemoved = async (removed: boolean) => {
+  const remove = async (removed: boolean) => {
     open = null;
-    if (!strand) return;
-    const keptBy = (await strand.activities()).find(a => a.id === activityId)?.keptBy ?? [];
-    const last = removed && keptBy.every(key => key === strand.memberKey);
-    if (removed) {
-      const others = strings.sheet.stillKept(keptBy.filter(key => key !== strand.memberKey).map(nameOf).join(', '));
-      const body = last ? strings.sheet.lastRemove : `${strings.sheet.removeBody} ${others}`;
-      if (!(await confirm(strings.sheet.remove, body, last ? strings.sheet.deleteConfirm : strings.sheet.remove, last))) return;
-    }
-    if (!report(await strand.setRemoved(activityId, removed))) return;
-    if (last) report(await strand.purge(activityId));
+    if (!strand || !(await setRemoved(strand, activityId, removed, nameOf))) return;
     if (removed) await goto(paths.strand(id), { replaceState: true });
     else await data.reload();
   };
@@ -125,8 +116,8 @@
           <button class="button" type="button" onclick={() => fill(column)}>{strings.sheet.fill}{mine.length > 1 ? ` (${column.player.name})` : ''}</button>
         {/each}
         {#if isMember}
-          <button class="button" type="button" onclick={() => setFinished(!sheet.finished)}>{sheet.finished ? strings.sheet.reopen : strings.sheet.finish}</button>
-          <button class="button" type="button" onclick={() => setRemoved(!game.removed)}>{game.removed ? strings.sheet.restore : strings.sheet.remove}</button>
+          <button class="button" type="button" onclick={() => finishGame(!sheet.finished)}>{sheet.finished ? strings.sheet.reopen : strings.sheet.finish}</button>
+          <button class="button" type="button" onclick={() => remove(!game.removed)}>{game.removed ? strings.sheet.restore : strings.sheet.remove}</button>
         {/if}
       </Dialog>
     {:else if selected}

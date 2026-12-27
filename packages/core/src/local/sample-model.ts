@@ -7,7 +7,7 @@ import type { RegularActivity } from '../model/types.js';
 import { buildInviteLink } from '../protocol/invite-link.js';
 import { newId } from '../protocol/new-id.js';
 import * as samples from './samples.js';
-import { type LocalStrand, openSample } from './index.js';
+import { type LocalStrand, openFeedbackSample, openSample } from './index.js';
 
 export interface SampleOptions {
   /** Whose device it is. Must be in the game. */
@@ -15,6 +15,8 @@ export interface SampleOptions {
   /** The game to show, or null for a device with no strands. */
   game?: RegularActivity | null;
   gameName?: string;
+  /** Show the sample feedback activity instead of a game. `viewer` is then `rivera`, the teacher, or a student such as `sam`. */
+  feedback?: boolean | 'unanswered';
   /** Null for a first start. */
   profileName?: string | null;
   connected?: boolean;
@@ -36,7 +38,7 @@ export async function createSampleModel(options: SampleOptions = {}): Promise<Sc
   const open = new Map<string, ScoreStrand>();
   let list: StrandSummary[] = [];
   let relay = '/dns4/relay.example.org/tcp/443/wss';
-  let unsent: Unsent = options.unsent ?? { count: 0, scores: new Set(), refused: 0, held: false };
+  let unsent: Unsent = options.unsent ?? { count: 0, items: new Set(), refused: 0, held: false };
 
   let cadrons = options.cadrons ?? [];
 
@@ -45,7 +47,8 @@ export async function createSampleModel(options: SampleOptions = {}): Promise<Sc
     list = [{ id, name, lastActive: new Date().toISOString(), state: 'open', ...(activeGame ? { activeGame } : {}) }, ...list];
     listeners.notify();
   };
-  if (game) add('sample', await openSample(game, gameName), viewer, 'Friends Rummy Group', gameName);
+  if (options.feedback) add('sample', await openFeedbackSample({ answered: options.feedback === true }), options.viewer ?? 'sam', 'Period 3', 'Tuesday');
+  else if (game) add('sample', await openSample(game, gameName), viewer, 'Friends Rummy Group', gameName);
 
   const only = async (error: string) => fail('failed', error);
   return {

@@ -170,7 +170,11 @@ Each topic also has these settings:
 - **Named or anonymous.** Fixed when the topic is created, so an anonymous topic can't be turned into a named one.
 - **One-time or continuous.** Also fixed. A one-time answer is final. A continuous answer can be changed at any time, and only the current one counts.
 - **Fade.** On a continuous topic, answers can stop counting after a while. The default is 5 minutes for a two-ended scale and no fade for the rest.
-- **When totals are shown.** To everyone at once, or to each person after they answer.
+- **When totals are shown.** To everyone at once, or to each person after they answer. The creator always sees them.
+
+A raised hand is always continuous and has no fade. On a named topic, everyone on the strand can see who answered what, not only the creator: the answers are on their devices anyway, so the app says so before anyone answers.
+
+A topic that has never been opened or answered is shown only to its creator. Once someone has answered a topic, rewording it marks it as reworded.
 
 The creator can reword, reorder, open and close topics. Only the student can lower their own raised hand.
 
@@ -180,7 +184,7 @@ An anonymous answer is stored without a name, a member key, or anything else in 
 
 - The storage layer beneath the app may allow a determined person to work out which device wrote something. We accept that.
 - A modified app could answer more than once.
-- In a small group, a total can give someone away. The app withholds anonymous totals until three people have answered.
+- In a small group, a total can give someone away. The app withholds anonymous totals until three people have answered. A raised hand is the exception. It asks to be noticed, so it shows at once, without a name.
 - Comments can identify their writer, so the comment box carries a reminder.
 
 "When totals are shown" and the three-answer minimum are choices about display. The answers themselves are on every member's device.

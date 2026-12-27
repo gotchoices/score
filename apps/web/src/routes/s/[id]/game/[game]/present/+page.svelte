@@ -3,6 +3,7 @@
   import { page } from '$app/state';
   import { strings } from '@score/resources';
   import Grid from '$lib/components/Grid.svelte';
+  import { keepAwake } from '$lib/awake.svelte';
   import { paths } from '$lib/paths';
   import { gameData } from '$lib/session.svelte';
 
@@ -18,20 +19,7 @@
     columns: [...game.sheet.columns].sort((a, b) => (a.rank ?? Infinity) - (b.rank ?? Infinity) || a.player.name.localeCompare(b.player.name)),
   });
 
-  // Keeps the screen on. Browsers let go of this whenever the tab is out of sight.
-  $effect(() => {
-    let lock: WakeLockSentinel | undefined;
-    let stopped = false;
-    const ask = async () => {
-      if (document.visibilityState !== 'visible') return;
-      const held = await navigator.wakeLock?.request('screen').catch(() => undefined);
-      if (stopped) void held?.release();
-      else lock = held;
-    };
-    void ask();
-    document.addEventListener('visibilitychange', ask);
-    return () => { stopped = true; document.removeEventListener('visibilitychange', ask); void lock?.release(); };
-  });
+  keepAwake();
 </script>
 
 <svelte:head><title>{game?.name ?? strings.appName}</title></svelte:head>

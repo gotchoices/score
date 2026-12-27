@@ -1,7 +1,10 @@
 import { generatePrivateKey, getPublicKey } from '@optimystic/quereus-plugin-crypto';
 import type { Database, SqlValue } from '@quereus/quereus';
+import { type NewTopic, memoryAnswerKeys } from '../backend/feedback-topics.js';
+import type { Result } from '../backend/result.js';
 import { type PhotoStore, ScoreStrand } from '../backend/score-strand.js';
-import type { RegularActivity } from '../model/types.js';
+import { TOPIC_DEFAULTS, type TopicKind, type TopicSettings } from '../model/feedback.js';
+import type { Player, RegularActivity } from '../model/types.js';
 import { signRow, type Signer } from '../protocol/sign.js';
 import { type ColumnValue, type SignedTable } from '../protocol/signed-fields.js';
 import { createLocalDatabase } from './database.js';
@@ -22,9 +25,9 @@ export interface LocalStrand {
   as(member: string): ScoreStrand;
 }
 
-/** Writes a sample game to a local database, each row signed by whoever would have written it. */
-export async function openSample(sample: RegularActivity, name = 'Friday rummy'): Promise<LocalStrand> {
-  const keepers = [...new Set(sample.players.map(p => p.keeperKey))];
+/** A strand in a local database with these players on it, and no activities. The first is its manager. */
+async function openStrand(strandName: string, players: readonly Player[]) {
+  const keepers = [...new Set(players.map(p => p.keeperKey))];
   const signers = new Map(keepers.map(k => [k, makeSigner()]));
   const signer = (key: string): Signer => {
     const found = signers.get(key);
@@ -32,8 +35,6 @@ export async function openSample(sample: RegularActivity, name = 'Friday rummy')
     return found;
   };
   const publicKey = (key: string): string => signers.get(key)?.publicKeyB64 ?? key;
-  const keeperOf = (playerId: string): Signer => signer(sample.players.find(p => p.id === playerId)?.keeperKey ?? playerId);
-
   const photos = new Map<string, Uint8Array>();
   const photoStore: PhotoStore = {
     async put(bytes) {
@@ -48,6 +49,9 @@ export async function openSample(sample: RegularActivity, name = 'Friday rummy')
     },
   };
 
+  const answerKeys = new Map(keepers.map(k => [k, memoryAnswerKeys()]));
+  const keysOf = (member: string) => answerKeys.get(member);
+
   const founder = signer(keepers[0]!);
   const db = await createLocalDatabase(keepers.map(publicKey), [founder.publicKeyB64]);
   const write = async (table: SignedTable, by: Signer, row: Record<string, ColumnValue>, unsigned = {}): Promise<void> => {
@@ -57,14 +61,30 @@ export async function openSample(sample: RegularActivity, name = 'Friday rummy')
       Object.values(full) as SqlValue[]);
   };
 
-  const activityId = 'sample';
-  const started = '2026-12-25T19:00:00.000Z';
-  await write('StrandInfo', founder, { Name: 'Friends Rummy Group', Revision: 1 }, { SignerKey: founder.publicKeyB64 });
-  for (const p of sample.players) {
+  await write('StrandInfo', founder, { Name: strandName, Revision: 1 }, { SignerKey: founder.publicKeyB64 });
+  for (const p of players) {
     await write('Player', signer(p.keeperKey), {
       Id: publicKey(p.id), KeeperKey: publicKey(p.keeperKey), Name: p.name, Avatar: null, Revision: 1,
     });
   }
+  // One set of keys for each member, as each has a device.
+  const strands = new Map<string, ScoreStrand>();
+  const as = (member: string, now?: () => string): ScoreStrand => {
+    const known = strands.get(member);
+    if (known && !now) return known;
+    const strand = new ScoreStrand(db, signer(member), undefined, now, undefined, photoStore, keysOf(member));
+    if (!now) strands.set(member, strand);
+    return strand;
+  };
+  return { db, keepers, founder, signer, publicKey, write, as };
+}
+
+/** Writes a sample game to a local database, each row signed by whoever would have written it. */
+export async function openSample(sample: RegularActivity, name = 'Friday rummy'): Promise<LocalStrand> {
+  const { db, keepers, founder, signer, publicKey, write, as } = await openStrand('Friends Rummy Group', sample.players);
+  const keeperOf = (playerId: string): Signer => signer(sample.players.find(p => p.id === playerId)?.keeperKey ?? playerId);
+  const activityId = 'sample';
+  const started = '2026-12-25T19:00:00.000Z';
   await write('Activity', founder, {
     Id: activityId, Type: 'regular', Name: name, Settings: JSON.stringify(sample.settings),
     CreatorKey: founder.publicKeyB64, CreatedAt: started, Revision: 1,
@@ -100,6 +120,51 @@ export async function openSample(sample: RegularActivity, name = 'Friday rummy')
   for (const key of keepers.filter(k => !sample.memberKeys.includes(k))) {
     await db.exec('delete from Strand.Member where Key = ?', [publicKey(key)]);
   }
-  return { db, activityId, as: member => new ScoreStrand(db, signer(member), undefined, undefined, undefined, photoStore) };
+  return { db, activityId, as };
+}
+
+const worked = <T>(result: Result<T>): T => {
+  if (!result.ok) throw new Error(`The sample could not be written: ${result.error.message}`);
+  return result.value;
+};
+
+/** A topic with what its kind starts with. */
+export const sampleTopic = (prompt: string, kind: TopicKind, settings: Partial<TopicSettings> = {}, more: Partial<NewTopic> = {}): NewTopic => {
+  const { fadeMinutes, ...defaults } = TOPIC_DEFAULTS[kind];
+  return { prompt, kind, ...defaults, isOpen: true, settings: { showTotals: 'always', ...(fadeMinutes ? { fadeMinutes } : {}), ...settings }, ...more };
+};
+
+export interface LocalFeedback extends LocalStrand {
+  /** The sample's topics: `reading`, `pace` and `question`. */
+  topics: Record<'reading' | 'pace' | 'question', string>;
+  /** A member's strand, as it would be at another time. */
+  as(member: string, now?: () => string): ScoreStrand;
+}
+
+/**
+ * Story 13: Ms. Rivera's class, with "Tuesday" and its three topics. Everyone but Sam, the first
+ * student, has answered the pace, and all but two have said whether they did the reading.
+ */
+export async function openFeedbackSample({ students = 6, answered = true } = {}): Promise<LocalFeedback> {
+  const { teacher, classOf } = samples;
+  const pupils = classOf(students);
+  const { db, as } = await openStrand('Period 3', [teacher, ...pupils]);
+  const { feedback } = as('rivera');
+  const activityId = worked(await as('rivera').createFeedback('Tuesday'));
+  const topics = {
+    reading: worked(await feedback.add(activityId, sampleTopic('Did you do the reading?', 'yesno'))),
+    pace: worked(await feedback.add(activityId, sampleTopic('How is the pace?', 'scale', { low: 'Slow down', high: 'Go faster', steps: 5 }))),
+    question: worked(await feedback.add(activityId, sampleTopic('Do you have a question?', 'hand', { comments: true }))),
+  };
+  if (answered) {
+    for (const [i, pupil] of pupils.entries()) {
+      if (i === 0) continue;
+      const mine = as(pupil.id).feedback;
+      worked(await mine.answer(topics.pace, i % 3));
+      if (i > 1) worked(await mine.answer(topics.reading, i % 4 ? 1 : 0));
+    }
+    if (pupils[2]) worked(await as(pupils[2].id).feedback.answer(topics.question, 1, 'What is a denominator?'));
+  }
+  return { db, activityId, as, topics };
 }
 export { createSampleModel, type SampleOptions } from './sample-model.js';

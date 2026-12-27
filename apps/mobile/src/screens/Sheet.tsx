@@ -3,6 +3,7 @@ import { strings } from '@score/resources';
 import React, { useLayoutEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { setFinished, setRemoved } from '../activity';
 import { confirm, report, useGame, useModel } from '../model';
 import type { ScreenProps } from '../navigation/types';
 import { Grid } from '../sheet/Grid';
@@ -22,7 +23,7 @@ export function Sheet({ navigation, route }: ScreenProps<'Sheet'>) {
   const { game, reload } = useGame(strandId, activityId);
   const [open, setOpen] = useState<Open>(null);
   const strand = model.strand(strandId);
-  const unsent = model.unsent(strandId).scores;
+  const unsent = model.unsent(strandId).items;
 
   useLayoutEffect(() => navigation.setOptions({
     title: game?.name ?? '',
@@ -57,10 +58,9 @@ export function Sheet({ navigation, route }: ScreenProps<'Sheet'>) {
     setOpen(following ? { kind: 'enter', playerId: following.player.id, round } : null);
   };
 
-  const setFinished = async (finished: boolean) => {
+  const finish = async (finished: boolean) => {
     setOpen(null);
-    if (finished && !(await confirm(strings.sheet.finish, strings.sheet.finishBody, strings.sheet.finish))) return;
-    report(await (finished ? strand.finish(activityId) : strand.reopen(activityId)));
+    await setFinished(strand, activityId, finished);
     await reload();
   };
   const fill = async (column: Column) => {
@@ -70,17 +70,9 @@ export function Sheet({ navigation, route }: ScreenProps<'Sheet'>) {
     report(await strand.fillBlanks(activityId, column.player.id));
     await reload();
   };
-  const setRemoved = async (removed: boolean) => {
+  const remove = async (removed: boolean) => {
     setOpen(null);
-    const keptBy = (await strand.activities()).find(a => a.id === activityId)?.keptBy ?? [];
-    const last = removed && keptBy.every(key => key === strand.memberKey);
-    if (removed) {
-      const others = strings.sheet.stillKept(keptBy.filter(key => key !== strand.memberKey).map(nameOf).join(', '));
-      const body = last ? strings.sheet.lastRemove : `${strings.sheet.removeBody} ${others}`;
-      if (!(await confirm(strings.sheet.remove, body, last ? strings.sheet.deleteConfirm : strings.sheet.remove, last))) return;
-    }
-    if (!report(await strand.setRemoved(activityId, removed))) return;
-    if (last) report(await strand.purge(activityId));
+    if (!(await setRemoved(strand, activityId, removed, nameOf))) return;
     if (removed) navigation.goBack();
     else await reload();
   };
@@ -97,8 +89,8 @@ export function Sheet({ navigation, route }: ScreenProps<'Sheet'>) {
           {game.mine ? item(strings.sheet.edit, () => { setOpen(null); navigation.navigate('NewGame', { strandId, activityId }); }, 'menu-edit') : null}
           {mine.filter(column => blanksToFill(sheet, column.player.id).length)
             .map(column => <Button key={column.player.id} label={`${strings.sheet.fill}${mine.length > 1 ? ` (${column.player.name})` : ''}`} kind="secondary" onPress={() => { void fill(column); }} testID="menu-fill" />)}
-          {isMember ? item(sheet.finished ? strings.sheet.reopen : strings.sheet.finish, () => { void setFinished(!sheet.finished); }, 'menu-finish') : null}
-          {isMember ? item(game.removed ? strings.sheet.restore : strings.sheet.remove, () => { void setRemoved(!game.removed); }, 'menu-remove') : null}
+          {isMember ? item(sheet.finished ? strings.sheet.reopen : strings.sheet.finish, () => { void finish(!sheet.finished); }, 'menu-finish') : null}
+          {isMember ? item(game.removed ? strings.sheet.restore : strings.sheet.remove, () => { void remove(!game.removed); }, 'menu-remove') : null}
         </Popup>
       );
     }
@@ -131,12 +123,12 @@ export function Sheet({ navigation, route }: ScreenProps<'Sheet'>) {
     );
   };
 
-  const finish = latestEvent(activity.events);
+  const last = latestEvent(activity.events);
   const blank = !sheet.rounds.length;
   return (
     <View style={[styles.fill, { backgroundColor: c.background }]}>
       <StatusBanner strandId={strandId} />
-      {sheet.finished && finish ? <Banner text={strings.sheet.finishedBy(nameOf(finish.memberKey))} /> : null}
+      {sheet.finished && last ? <Banner text={strings.sheet.finishedBy(nameOf(last.memberKey))} /> : null}
       {!sheet.finished && settings.target !== undefined ? reached.map(column => (
         <Banner key={column.player.id} text={strings.sheet.target(column.player.name, settings.target!)} />
       )) : null}

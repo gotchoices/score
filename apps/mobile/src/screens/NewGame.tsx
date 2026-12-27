@@ -1,4 +1,4 @@
-import type { RegularSettings } from '@score/core';
+import type { ActivityType, RegularSettings } from '@score/core';
 import { strings } from '@score/resources';
 import React, { useEffect, useLayoutEffect, useState } from 'react';
 import { Switch } from 'react-native';
@@ -7,9 +7,11 @@ import type { ScreenProps } from '../navigation/types';
 import { Button, Choices, Field, Page, Row, Txt, useColors } from '../ui';
 
 export function NewGame({ navigation, route }: ScreenProps<'NewGame'>) {
-  const { strandId, activityId } = route.params;
+  const { strandId, activityId, type: editing } = route.params;
   const model = useModel();
   const c = useColors();
+  const [type, setType] = useState<ActivityType>(editing ?? 'regular');
+  const feedback = type === 'feedback';
   const [name, setName] = useState('');
   const [win, setWin] = useState<RegularSettings['win']>('high');
   const [target, setTarget] = useState('');
@@ -17,15 +19,24 @@ export function NewGame({ navigation, route }: ScreenProps<'NewGame'>) {
   const [busy, setBusy] = useState(false);
   const { data: mine } = useStrandData(strandId, async strand =>
     (await strand.players()).filter(p => p.keeperKey === strand.memberKey && p.id !== p.keeperKey));
-  const { data: existing } = useStrandData(strandId, async strand => (activityId ? strand.game(activityId) : null));
+  const { data: existing } = useStrandData(strandId, async strand => {
+    if (!activityId) return null;
+    if (feedback) {
+      const activity = await strand.feedbackActivity(activityId);
+      return activity && { name: activity.name, settings: null };
+    }
+    const game = await strand.game(activityId);
+    return game && { name: game.name, settings: game.activity.settings };
+  });
   const loaded = !!existing;
-  useLayoutEffect(() => { if (activityId) navigation.setOptions({ title: strings.newGame.editTitle }); }, [navigation, activityId]);
+  useLayoutEffect(() => { if (activityId) navigation.setOptions({ title: feedback ? strings.newGame.renameTitle : strings.newGame.editTitle }); }, [navigation, activityId, feedback]);
   // Once only, so that a change arriving from someone else doesn't replace what is being typed.
   useEffect(() => {
     if (!existing) return;
     setName(existing.name);
-    setWin(existing.activity.settings.win);
-    setTarget(existing.activity.settings.target?.toString() ?? '');
+    if (!existing.settings) return;
+    setWin(existing.settings.win);
+    setTarget(existing.settings.target?.toString() ?? '');
   }, [loaded]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const goal = target.trim() ? Number(target) : undefined;
@@ -36,9 +47,15 @@ export function NewGame({ navigation, route }: ScreenProps<'NewGame'>) {
     setBusy(true);
     const settings = goal === undefined ? { win } : { win, target: goal };
     if (activityId) {
-      const saved = await strand.updateRegular(activityId, name, settings);
+      const saved = await (feedback ? strand.rename(activityId, name) : strand.updateRegular(activityId, name, settings));
       setBusy(false);
       if (report(saved)) navigation.goBack();
+      return;
+    }
+    if (feedback) {
+      const added = await strand.createFeedback(name);
+      setBusy(false);
+      if (report(added) && added.ok) navigation.replace('Feedback', { strandId, activityId: added.value });
       return;
     }
     const created = await strand.createRegular(name, settings);
@@ -47,8 +64,14 @@ export function NewGame({ navigation, route }: ScreenProps<'NewGame'>) {
     if (report(created) && created.ok) navigation.replace('Sheet', { strandId, activityId: created.value });
   };
   return (
-    <Page footer={<Button label={activityId ? strings.newGame.save : strings.newGame.create} busy={busy} disabled={!name.trim() || badTarget || (!!activityId && !loaded)} onPress={() => { void create(); }} testID="create-game" />}>
-      <Field label={strings.newGame.label} placeholder={strings.newGame.placeholder} value={name} onChangeText={setName} maxLength={60} autoFocus={!activityId} testID="game-name" />
+    <Page footer={<Button label={activityId ? strings.newGame.save : feedback ? strings.newGame.feedbackCreate : strings.newGame.create} busy={busy} disabled={!name.trim() || (!feedback && badTarget) || (!!activityId && !loaded)} onPress={() => { void create(); }} testID="create-game" />}>
+      {activityId ? null : (
+        <Choices label={strings.newGame.kind} value={type} onChange={setType} testID="activity-type"
+          options={[{ value: 'regular', label: strings.newGame.scores }, { value: 'feedback', label: strings.newGame.feedback }]} />
+      )}
+      <Field label={feedback ? strings.newGame.feedbackLabel : strings.newGame.label} placeholder={feedback ? strings.newGame.feedbackPlaceholder : strings.newGame.placeholder} value={name} onChangeText={setName} maxLength={60} autoFocus={!activityId} testID="game-name" />
+      {feedback && !activityId ? <Txt muted>{strings.newGame.feedbackNote}</Txt> : null}
+      {feedback ? null : <>
       <Choices label={strings.newGame.wins} value={win} onChange={setWin}
         options={[{ value: 'high', label: strings.newGame.high }, { value: 'low', label: strings.newGame.low }, { value: 'none', label: strings.newGame.none }]} />
       <Field label={strings.newGame.target} note={badTarget ? strings.newGame.targetInvalid : strings.newGame.targetNote} value={target}
@@ -61,6 +84,7 @@ export function NewGame({ navigation, route }: ScreenProps<'NewGame'>) {
             onValueChange={on => setStandIns(on ? [...standIns, p.id] : standIns.filter(id => id !== p.id))} />
         </Row>
       ))}
+      </>}
     </Page>
   );
 }

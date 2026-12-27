@@ -188,6 +188,16 @@ describe('manager invitations', () => {
     expect(kind(await carla.claimManager(key))).toBe('conflict');
     expect(await ann.waitingManagers()).toEqual([bob.memberKey]);
   });
+  it('are noticed from someone who joined since the members were last read', async () => {
+    const { as, db } = await openSample(samples.fridayRummy);
+    const [ann, bob] = [as('ann'), as('bob')];
+    const key = value(await ann.addManagerInvite(later()));
+    await db.exec('delete from Strand.Member where Key = ?', [bob.memberKey]);
+    expect(await ann.memberKeys(true)).not.toContain(bob.memberKey);
+    await db.exec('insert into Strand.Member values (?)', [bob.memberKey]);
+    value(await bob.claimManager(key));
+    expect(await ann.waitingManagers()).toEqual([bob.memberKey]);
+  });
   it('count for nothing once expired, and can be withdrawn', async () => {
     const { as } = await openSample(samples.fridayRummy);
     const [ann, bob] = [as('ann'), as('bob')];
