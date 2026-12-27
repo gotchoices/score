@@ -98,10 +98,13 @@ export class ScoreStrand {
 
   get memberKey(): string { return this.me.publicKeyB64; }
 
+  /** What screens read last. Whoever hears about changes to the database tells it. */
+  get cache(): Pick<SignedRows['cache'], 'track' | 'changed' | 'expire'> { return this.rows.cache; }
+
   // ── The strand and its players ──────────────────────────────────────────────
 
   async name(): Promise<string | null> {
-    return (await this.rows.read('select Name from App.StrandInfo'))[0]?.['Name'] as string | undefined ?? null;
+    return (await this.rows.look('select Name from App.StrandInfo'))[0]?.['Name'] as string | undefined ?? null;
   }
 
   setName(name: string): Promise<Result> {
@@ -172,7 +175,7 @@ export class ScoreStrand {
 
   /** Members who have used a manager invitation, before it expired, and are not managers yet. */
   async waitingManagers(): Promise<string[]> {
-    const claims = await this.rows.read(
+    const claims = await this.rows.look(
       'select C.MemberKey as MemberKey, I.ExpiresAt as ExpiresAt from App.ManagerClaim C join App.ManagerInvite I on I.Key = C.InviteKey');
     const now = this.now();
     const waiting = [...new Set(claims.filter(c => String(c['ExpiresAt']) > now).map(c => String(c['MemberKey'])))];
@@ -185,7 +188,7 @@ export class ScoreStrand {
   }
 
   async players(): Promise<Player[]> {
-    return (await this.rows.read('select Id, KeeperKey, Name from App.Player order by Name, Id'))
+    return (await this.rows.look('select Id, KeeperKey, Name from App.Player order by Name, Id'))
       .map(r => ({ id: String(r['Id']), keeperKey: String(r['KeeperKey']), name: String(r['Name']) }));
   }
 
@@ -204,10 +207,10 @@ export class ScoreStrand {
   /** The time of the latest activity, score or finish, by the clocks of those who wrote them. */
   async lastActivity(): Promise<string | null> {
     const latest = await Promise.all([
-      this.rows.read('select max(CreatedAt) as At from App.Activity'),
-      this.rows.read('select max(At) as At from App.ScoreEntry'),
-      this.rows.read('select max(At) as At from App.ActivityEvent'),
-      this.rows.read('select max(At) as At from App.Answer'),
+      this.rows.look('select max(CreatedAt) as At from App.Activity'),
+      this.rows.look('select max(At) as At from App.ScoreEntry'),
+      this.rows.look('select max(At) as At from App.ActivityEvent'),
+      this.rows.look('select max(At) as At from App.Answer'),
     ]);
     return latest.map(rows => rows[0]?.['At']).filter(at => typeof at === 'string').sort().at(-1) ?? null;
   }
@@ -216,9 +219,9 @@ export class ScoreStrand {
 
   async activities(): Promise<ActivitySummary[]> {
     const [activities, events, removals, members] = await Promise.all([
-      this.rows.read('select Id, Type, Name, CreatorKey, CreatedAt from App.Activity order by CreatedAt desc, Id'),
-      this.rows.read('select Id, ActivityId, Seq, Kind, MemberKey, At from App.ActivityEvent'),
-      this.rows.read('select ActivityId, MemberKey from App.ActivityRemoval where Removed = 1'),
+      this.rows.look('select Id, Type, Name, CreatorKey, CreatedAt from App.Activity order by CreatedAt desc, Id'),
+      this.rows.look('select Id, ActivityId, Seq, Kind, MemberKey, At from App.ActivityEvent'),
+      this.rows.look('select ActivityId, MemberKey from App.ActivityRemoval where Removed = 1'),
       this.memberKeys(),
     ]);
     return activities.map(a => {
@@ -311,13 +314,13 @@ export class ScoreStrand {
   async regular(activityId: string): Promise<RegularActivity | null> {
     const where = 'where ActivityId = ?';
     const [activity, memberKeys, players, participation, entries, verifications, proofs, events] = await Promise.all([
-      this.rows.read('select Settings from App.Activity where Id = ?', [activityId]),
+      this.rows.look('select Settings from App.Activity where Id = ?', [activityId]),
       this.memberKeys(),
       this.players(),
-      this.rows.read(`select PlayerId, Suspended from App.Participation ${where}`, [activityId]),
-      this.rows.read(`select PlayerId, Round, Revision, Points, At from App.ScoreEntry ${where}`, [activityId]),
-      this.rows.read(`select PlayerId, Round, Revision, VerifierKey, Step, Confirmed, At from App.Verification ${where}`, [activityId]),
-      this.rows.read(`select Id, PlayerId, Round, Revision, Photo, At from App.Proof ${where}`, [activityId]),
+      this.rows.look(`select PlayerId, Suspended from App.Participation ${where}`, [activityId]),
+      this.rows.look(`select PlayerId, Round, Revision, Points, At from App.ScoreEntry ${where}`, [activityId]),
+      this.rows.look(`select PlayerId, Round, Revision, VerifierKey, Step, Confirmed, At from App.Verification ${where}`, [activityId]),
+      this.rows.look(`select Id, PlayerId, Round, Revision, Photo, At from App.Proof ${where}`, [activityId]),
       this.events(activityId),
     ]);
     if (!activity[0]) return null;
@@ -351,8 +354,8 @@ export class ScoreStrand {
   /** An activity's name, data and sheet, or null if there is no such activity. */
   async game(activityId: string, hidden: readonly string[] = []): Promise<Game | null> {
     const [named, removal, activity] = await Promise.all([
-      this.rows.read('select Name, CreatorKey from App.Activity where Id = ?', [activityId]),
-      this.rows.read('select Removed from App.ActivityRemoval where ActivityId = ? and MemberKey = ?', [activityId, this.memberKey]),
+      this.rows.look('select Name, CreatorKey from App.Activity where Id = ?', [activityId]),
+      this.rows.look('select Removed from App.ActivityRemoval where ActivityId = ? and MemberKey = ?', [activityId, this.memberKey]),
       this.regular(activityId),
     ]);
     if (!activity || !named[0]) return null;
@@ -368,8 +371,8 @@ export class ScoreStrand {
   /** A feedback activity as a screen shows it, or null if there is no such activity. */
   async feedbackActivity(activityId: string): Promise<FeedbackGame | null> {
     const [named, removal, view, players] = await Promise.all([
-      this.rows.read('select Name from App.Activity where Id = ?', [activityId]),
-      this.rows.read('select Removed from App.ActivityRemoval where ActivityId = ? and MemberKey = ?', [activityId, this.memberKey]),
+      this.rows.look('select Name from App.Activity where Id = ?', [activityId]),
+      this.rows.look('select Removed from App.ActivityRemoval where ActivityId = ? and MemberKey = ?', [activityId, this.memberKey]),
       this.feedback.view(activityId),
       this.players(),
     ]);
@@ -458,7 +461,7 @@ export class ScoreStrand {
 
   /** When an activity was finished or reopened, and by whom. */
   async events(activityId: string): Promise<ActivityEvent[]> {
-    return (await this.rows.read(
+    return (await this.rows.look(
       'select Id, Seq, Kind, MemberKey, At from App.ActivityEvent where ActivityId = ?', [activityId])).map(toEvent);
   }
 }

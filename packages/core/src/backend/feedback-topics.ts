@@ -66,11 +66,11 @@ export class FeedbackTopics {
   /** What this member sees of an activity, or null if there is no such activity. */
   async view(activityId: string): Promise<FeedbackView | null> {
     const [activity, memberKeys, players, topics, answers, events] = await Promise.all([
-      this.rows.read('select CreatorKey from App.Activity where Id = ?', [activityId]),
+      this.rows.look('select CreatorKey from App.Activity where Id = ?', [activityId]),
       this.strand.memberKeys(),
       this.strand.players(),
-      this.rows.read(`select ${COLUMNS} from App.Topic where ActivityId = ?`, [activityId]),
-      this.rows.read('select TopicId, AnswerKey, Value, Comment, At from App.Answer where ActivityId = ?', [activityId]),
+      this.rows.look(`select ${COLUMNS} from App.Topic where ActivityId = ?`, [activityId]),
+      this.rows.look('select TopicId, AnswerKey, Value, Comment, At from App.Answer where ActivityId = ?', [activityId]),
       this.strand.events(activityId),
     ]);
     if (!activity[0]) return null;
@@ -136,7 +136,7 @@ export class FeedbackTopics {
 
   /** Answers a topic, or changes an answer. An answer given again counts from now. */
   async answer(topicId: string, value: number, comment: string | null = null): Promise<Result> {
-    const [row] = await this.rows.read(`select ${COLUMNS} from App.Topic where Id = ?`, [topicId]);
+    const [row] = await this.rows.look(`select ${COLUMNS} from App.Topic where Id = ?`, [topicId]);
     if (!row) return fail('invalid-input', 'There is no such topic');
     const topic = toTopic(row);
     const activityId = String(row['ActivityId']);

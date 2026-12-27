@@ -2,6 +2,7 @@ import type { Database, SqlValue } from '@quereus/quereus';
 import { scoreKey } from '../app/score-model.js';
 import { signRow, type Signer } from '../protocol/sign.js';
 import { type ColumnValue, SIGNED_COLUMNS, type SignedTable } from '../protocol/signed-fields.js';
+import { ReadCache } from './read-cache.js';
 import { ok, refusal, type Result } from './result.js';
 
 export type Row = Record<string, ColumnValue>;
@@ -32,6 +33,8 @@ function followed(table: SignedTable, row: Row): string | null {
 
 /** Reads a strand's database, and writes rows to it signed by one member, or by another key where one is given. */
 export class SignedRows {
+  readonly cache = new ReadCache<Read[]>();
+
   constructor(
     readonly db: Database,
     readonly me: Signer,
@@ -42,6 +45,11 @@ export class SignedRows {
     const rows: Read[] = [];
     for await (const row of this.db.eval(sql, params as SqlValue[])) rows.push(row as Read);
     return rows;
+  }
+
+  /** For screens: what was read last, unless one of the tables has changed since. Not to be changed by the caller. */
+  look(sql: string, params: ColumnValue[] = []): Promise<readonly Read[]> {
+    return this.cache.get(sql, params, () => this.read(sql, params));
   }
 
   insert(table: SignedTable, row: Row, unsigned: Row = {}, signer = this.me): Promise<Result> {
@@ -79,7 +87,9 @@ export class SignedRows {
 
   private write(table: SignedTable, rows: Row[], write: () => Promise<unknown>): Promise<Result> {
     const items = rows.map(row => followed(table, row)).filter(item => item !== null);
-    return this.attempt(() => (items.length ? this.follow(items, write) : write()));
+    return this.attempt(async () => {
+      try { await (items.length ? this.follow(items, write) : write()); } finally { this.cache.changed(`App.${table}`); }
+    });
   }
 
   async attempt(write: () => Promise<unknown>): Promise<Result> {

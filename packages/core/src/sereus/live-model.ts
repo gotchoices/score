@@ -22,9 +22,9 @@ import type { NodeHost } from './node-host.js';
 
 const TABLES = [
   'App.StrandInfo', 'App.Player', 'App.Activity', 'App.ActivityEvent', 'App.ActivityRemoval', 'App.Participation',
-  'App.ScoreEntry', 'App.Verification', 'App.Proof', 'App.ManagerClaim', 'App.Topic', 'App.Answer', 'Strand.Member', 'Strand.Manager',
+  'App.ScoreEntry', 'App.Verification', 'App.Proof', 'App.ManagerInvite', 'App.ManagerClaim', 'App.Topic', 'App.Answer', 'Strand.Member', 'Strand.Manager',
 ];
-/** Reads again this often, for changes that arrive without an event: while a screen is watching, and otherwise. */
+/** Reads again about this often, for changes that arrive without an event: while a screen is watching, and otherwise. */
 const BACKSTOP_MS = 4000;
 const LIST_BACKSTOP_MS = 30_000;
 const INVITATION_HOURS = 24;
@@ -219,9 +219,11 @@ export function createLiveModel(host: NodeHost, store: TextStore, defaultRelay: 
       instance.database.getDatabase(), strandMemberKeyPair(key), newId, () => new Date().toISOString(), follower(strandId), photosOf(strandId), answerKeysOf(strandId));
     open.set(strandId, { database: instance.database, strand });
     // For the list. Sereus ends the subscription when it closes this database.
-    instance.database.watchTables(TABLES, () => summarize(strandId).catch(() => undefined), {
-      label: 'score-list', coalesceMs: 1000, backstopMs: LIST_BACKSTOP_MS,
-    });
+    instance.database.watchTables(TABLES, async () => {
+      strand.cache.expire();
+      await summarize(strandId).catch(() => undefined);
+    }, { label: 'score-list', coalesceMs: 1000, backstopMs: LIST_BACKSTOP_MS, onInvalidate: table => strand.cache.changed(table) });
+    strand.cache.track(TABLES);
     failed.delete(strandId);
     return strand;
   }
@@ -468,7 +470,7 @@ export function createLiveModel(host: NodeHost, store: TextStore, defaultRelay: 
         stop = null;
         watched = database;
         if (!database) return;
-        const watch = database.watchTables(TABLES, async () => onChange(), { label: 'score', coalesceMs: 100, backstopMs: BACKSTOP_MS });
+        const watch = database.watchTables(TABLES, async () => { open.get(strandId)?.strand.cache.expire(); onChange(); }, { label: 'score', coalesceMs: 100, backstopMs: BACKSTOP_MS });
         stop = () => watch.dispose();
         onChange();
       };
