@@ -64,7 +64,7 @@ Leaving takes you off the strand's member list, and then your app forgets the st
 - **Without a connection,** the others can't be told. The app offers to wait, or to forget the strand anyway. If you forget it, you remain on the list until a manager removes you.
 - **Unsent scores** would be lost, so the app says so before you leave.
 
-Someone a manager removes is told so on every screen of the strand, if the news reaches their device. It may not: the others stop talking to it at once. Then the strand looks as if nobody else is there, and leaving offers to forget it after about half a minute.
+Someone a manager removes is told so on every screen of the strand, if the news reaches their device. It may not: the others stop talking to it at once. Then the strand looks as if nobody else is there until the app restarts, and leaving offers to forget it after about half a minute. After a restart the old scores can no longer be opened.
 
 ### Staying connected
 

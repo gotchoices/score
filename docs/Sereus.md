@@ -49,7 +49,7 @@ Sereus accepts one change to a table at a time. When two meet, one waits about 4
 
 ## Being removed
 
-Members refuse a removed member's device from the moment they learn of the removal, so that device may never hear of it. Sereus raises `strand:revoked` when it does. Score shows a notice then, or when two readings of the member list in a row lack this member. In phone trials the news arrived once and was missed once.
+Members refuse a removed member's device from the moment they learn of the removal, so that device may never hear of it. Sereus raises `strand:revoked` when it does. On the next start it also finds that the member has no seat (`not-admitted`), and after that it forgets the strand and never offers it again. Score treats any of these as a removal, as well as two readings in a row of the member list that lack this member, and records it itself so that the notice outlasts a restart. In phone trials one device heard of it within seconds, and another only after a restart.
 
 ## Saving scores
 
