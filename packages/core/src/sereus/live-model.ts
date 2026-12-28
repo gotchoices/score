@@ -33,6 +33,8 @@ const JOIN_PATIENCE_MS = 120_000;
 const JOIN_RETRY_MS = 2500;
 /** Membership changes wait for unsent scores to go first. */
 const DRAIN_MS = 15_000;
+/** How long leaving waits for the others at each step, before the person is offered to just forget the strand. */
+const LEAVE_MS = 30_000;
 const PHOTO_TIMEOUT_MS = 30_000;
 
 const NOTHING_UNSENT: Unsent = { count: 0, items: new Set(), refused: 0, held: false };
@@ -281,6 +283,8 @@ export function createLiveModel(host: NodeHost, store: TextStore, defaultRelay: 
     host.on('strand:writable', ({ strandId }) => { void reopen(strandId); });
     host.on('strand:started', ({ strandId }) => { void reopen(strandId); });
     host.on('strand:queue-state', () => listeners.notify());
+    // Not certain to arrive: the others stop talking to a removed member at once (docs/Sereus.md).
+    host.on('strand:revoked', ({ strandId }) => open.get(strandId)?.strand.markRemoved());
     host.on('strand:offline-status', ({ strandId, status: change }) => {
       if (change.kind === 'committed') {
         settled(change.transactionId);
@@ -545,14 +549,18 @@ export function createLiveModel(host: NodeHost, store: TextStore, defaultRelay: 
           return gone.ok ? { ok: true } : { ok: false, kind: 'failed', message: gone.error.message };
         }
         if (!(await drained(strandId))) return { ok: false, kind: 'unsent', message: 'Scores are still waiting to be sent' };
-        const members = await strand.memberKeys(true);
+        // With nobody to answer, as after being removed without hearing of it, these would wait for minutes.
+        const answered = <T>(work: Promise<T>): Promise<T> => Promise.race([
+          work, wait(LEAVE_MS).then((): never => { throw new Error('Nobody on the strand answered'); }),
+        ]);
+        const members = await answered(strand.memberKeys(true));
         const managers = await strand.managerKeys();
         // The last member can't be taken off a strand, so it is only forgotten.
         if (members.length > 1) {
           if (managers.length === 1 && managers[0] === strand.memberKey) {
             return { ok: false, kind: 'only-manager', message: 'Make someone else a manager first' };
           }
-          await leaveMembership(requireNode(), strandId);
+          await answered(leaveMembership(requireNode(), strandId));
         }
         const forgotten = await model.forget(strandId);
         return forgotten.ok ? { ok: true } : { ok: false, kind: 'failed', message: forgotten.error.message };

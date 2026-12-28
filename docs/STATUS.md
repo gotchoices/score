@@ -1,6 +1,6 @@
 # Status
 
-**The Android app keeps score. People can start a strand, invite others, play, correct and verify scores, keep score for a stand-in, step away and leave. Three phones have played a round with no computer involved. It also does feedback: topics that people answer by name or anonymously. Feedback has been tried on three phones. The web app does all of this, but can't be published until the relay accepts secure connections. It works best when the strand's creator has a [cadron](Sereus.md#a-cadron-instead-of-a-relay). Next: manual testing, and faster joining for groups.**
+**The Android app keeps score. People can start a strand, invite others, play, correct and verify scores, keep score for a stand-in, step away and leave. Four phones have played with no computer involved. It also does feedback: topics that people answer by name or anonymously. Feedback has been tried on four phones. The web app does all of this, but can't be published until the relay accepts secure connections. It works best when the strand's creator has a [cadron](Sereus.md#a-cadron-instead-of-a-relay). Next: manual testing, and faster joining for groups.**
 
 ## Stages
 
@@ -53,7 +53,7 @@ Done in Node and with throwaway screens, before building much UI.
 - [x] Score sheet, entry, editing and history (mobile)
 - [x] Stand-ins, suspend and hide (mobile)
 - [x] Finish and reopen (mobile)
-- [x] Rename a game, or change its settings: covered by automated tests, not yet tried on a phone
+- [x] Rename a game, or change its settings
 - [x] Landing page
 - [ ] App links: in the app; they need the site published again, and iOS needs Associated Domains
 - [x] The same in the web app, tested in Chromium, Firefox and WebKit
@@ -97,13 +97,14 @@ Not yet reported or fixed.
 
 None of these blocks setup. Each story also lists its own under "Open", with a suggested answer where there is one.
 
+- **What happens to a stand-in when their keeper leaves?** Today nobody can enter their scores any more, because each score is signed by the keeper. Another member could take them over from the next round, or add them again as a new stand-in.
 - Who runs the default relay, and can it carry classroom traffic?
 - **To review: ship without a default relay?** Both apps start with `relay.sereus.org` built in ([mobile](../apps/mobile/src/host/phone.ts), [web](../apps/web/src/lib/sereus/host.ts)), and only Settings says so. Kyle's instinct, for later: supply no default. Follow chat's pattern, where the app alerts the user that a relay or cadron is needed and sends them to a page on sereus.org to choose one, eventually from a list. The app must then also accept having no relay, for people with a reachable cadron.
 
 ## Future ideas
 
 - **Phones and a relay only:** make strands work well with no always-on machine ([what it needs](Sereus.md#phones-and-a-relay-only)). Deferred until strands with a cadron work well.
-- **Teams or partnerships,** either as an option in regular scoring or as a new activity type. A player could stand for a team.
+- **Teams or partnerships,** as an option in regular scoring first, since most common games that Score handles badly today are played in pairs. A player could stand for a team.
 - **Results across activities,** such as season standings or win counts.
 - **Trend chart** for continuous feedback topics.
 - **A NativeScript mobile app** on the same core.
@@ -113,15 +114,17 @@ None of these blocks setup. Each story also lists its own under "Open", with a s
 
 ### Possible activity types
 
-These differ in how results are recorded, not in the rules of any game.
+These differ in how results are recorded, not in the rules of any game. Regular scoring already suits card, dice, word and trivia games, golf, and anything else counted in rounds. The rest are listed with the most useful first.
 
 | Type | What is recorded |
 |---|---|
-| Win/loss | Who won each game, with a running count |
-| Ranking | Finishing order in each round |
-| Timed | Times instead of points |
-| Tally | A counter that anyone, or each person, taps up and down |
-| Judged | Several people score each entrant, combined by average or total |
-| Bracket | Pairings and who advances |
+| Tally | A counter that anyone, or each person, taps up and down. No rounds, so nobody is ever "missing". Table tennis, cornhole, laps, habits |
+| Judged | Several people score each entrant, combined by average or total. Cook-offs, talent shows, class presentations. Needs its own tables, because the scorer isn't the one being scored |
+| Win/loss | Who won each game, with a running count. Chess, pool, a board game evening |
+| Ranking | Finishing order in each round, turned into points |
+| Timed | Times instead of points. Could be a setting of regular scoring, with low winning |
+| Bracket | Pairings and who advances. Close to game rules, so last |
+
+Two smaller settings for regular scoring would cover more games: starting everyone at a number and counting down (darts), and a bid beside each score (spades, oh hell).
 | Bid and result | Two numbers per round, with points still entered by hand |
 | Checklist | Items each person has completed |

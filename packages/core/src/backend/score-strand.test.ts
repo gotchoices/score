@@ -242,6 +242,18 @@ describe('membership', () => {
     expect(told).toBe(2);
   });
 
+  it('notices becoming a manager within seconds', async () => {
+    const { db, as } = await openSample(samples.newGame);
+    const [ann, bob] = [as('ann'), as('bob')];
+    const invite = value(await ann.addManagerInvite('2099-01-01T00:00:00.000Z'));
+    value(await bob.claimManager(invite));
+    expect(await bob.waitingManagers()).toEqual([bob.memberKey]);
+    const told = new Promise<void>(resolve => { bob.onMembership = resolve; });
+    await db.exec('insert into Strand.Manager values (?)', [bob.memberKey]);
+    await told;
+    expect(await bob.managerKeys()).toContain(bob.memberKey);
+  });
+
   it('looks at the members again when a new player appears', async () => {
     const { db, as } = await openSample({ ...samples.newGame, memberKeys: ['ann', 'bob'] });
     const ann = as('ann');

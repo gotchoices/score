@@ -67,6 +67,8 @@ const sameKeys = (a: string[], b: string[]): boolean => a.length === b.length &&
 const PROMPT_MS = 3000;
 const RELAXED_MS = 60_000;
 const SLOW_MS = 1000;
+/** How many times a member waiting to become a manager looks promptly, before the usual pace. */
+const PROMOTION_LOOKS = 20;
 
 /**
  * One score strand, as one member uses it. Works on any Quereus database that holds the Score schema
@@ -105,6 +107,13 @@ export class ScoreStrand {
 
   /** Whether a manager has taken this member off the strand. One read may be behind, so it takes two. */
   get removed(): boolean { return this.missedMe >= 2; }
+
+  /** Sereus says that this member was removed. Being on the member list again undoes it. */
+  markRemoved(): void {
+    if (this.removed) return;
+    this.missedMe = 2;
+    this.onMembership?.();
+  }
 
   get memberKey(): string { return this.me.publicKeyB64; }
 
@@ -198,7 +207,24 @@ export class ScoreStrand {
     const strangers = waiting.filter(key => !known.includes(key) && !this.askedAbout.has(key));
     for (const key of strangers) this.askedAbout.add(key);
     const { members, managers } = await this.membership(strangers.length > 0);
+    if (waiting.includes(this.memberKey) && !managers.includes(this.memberKey)) this.watchForPromotion();
     return waiting.filter(key => members.includes(key) && !managers.includes(key));
+  }
+
+  private promotionLooks = 0;
+  private promotionTimer: ReturnType<typeof setTimeout> | null = null;
+
+  /** Looks at the managers every few seconds for a while: their own phone should not be the last to know. */
+  private watchForPromotion(): void {
+    if (this.promotionTimer || this.promotionLooks >= PROMOTION_LOOKS) return;
+    this.promotionLooks++;
+    this.promotionTimer = setTimeout(() => {
+      this.promotionTimer = null;
+      this.membership(true)
+        .then(({ managers }) => { if (!managers.includes(this.memberKey)) this.watchForPromotion(); })
+        .catch(() => undefined);
+    }, PROMPT_MS);
+    (this.promotionTimer as { unref?: () => void }).unref?.();
   }
 
   async players(): Promise<Player[]> {
