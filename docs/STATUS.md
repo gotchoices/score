@@ -73,6 +73,7 @@ Done in Node and with throwaway screens, before building much UI.
 - [x] Load test with 30 people, simulated on one computer ([results](Sereus.md#large-groups))
 - [ ] Load test with real phones, and with more than 30
 - [ ] Check that the public relay has room for a class: two places for each person. Sereus’s standalone relay has 500, but takes only 5 new connections a second from one address, holds 300 devices, and links each to 32 others ([sereus #104](https://github.com/gotchoices/sereus/issues/104))
+- [ ] Two relay faults in js-libp2p, with fixes offered: places kept after a device leaves ([PR 3824](https://github.com/libp2p/js-libp2p/pull/3824)), and a device that changes network can't be reached for up to a minute ([PR 3825](https://github.com/libp2p/js-libp2p/pull/3825)). Once released, Sereus's relay needs the new version
 - [x] Topics and answers (mobile and web), tested with sample data and on a live strand of two computers
 - [x] Anonymous topics
 - [x] Live totals for the presenter, and topics in the presentation view (web)
