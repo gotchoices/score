@@ -242,6 +242,18 @@ describe('membership', () => {
     expect(told).toBe(2);
   });
 
+  it('stops offering anything to someone Sereus says was removed, whatever the member list says', async () => {
+    const { as, activityId } = await openSample(samples.newGame);
+    const carla = as('carla');
+    await carla.memberKeys(true);
+    carla.markRemoved();
+    await carla.memberKeys(true);
+    expect(carla.removed).toBe(true);
+    expect((await carla.regular(activityId))!.memberKeys).not.toContain(carla.memberKey);
+    carla.markRemoved(false);
+    expect([carla.removed, (await carla.memberKeys()).includes(carla.memberKey)]).toEqual([false, true]);
+  });
+
   it('notices becoming a manager within seconds', async () => {
     const { db, as } = await openSample(samples.newGame);
     const [ann, bob] = [as('ann'), as('bob')];

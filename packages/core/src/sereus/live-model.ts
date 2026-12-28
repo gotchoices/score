@@ -1,6 +1,7 @@
 import {
   type CadreNode, FormationRejectedError, FormationUnreachableError, revokeMember, strandMemberKeyPair,
   parseBlobRef, type StrandInstance, type StrandRow,
+  StrandSeatUnobtainableError,
 } from '@serfab/cadre-core';
 import { attachStrandWhenWritable } from '@serfab/cadre-core/edge-node';
 import { fail, ok, refusal, type Result } from '../backend/result.js';
@@ -245,6 +246,20 @@ export function createLiveModel(host: NodeHost, store: TextStore, defaultRelay: 
     try { await confirmManagers(strandId, strand); } finally { confirming.delete(strandId); }
   }
 
+  /**
+   * Opens a strand that can only be read, because this member was removed from it. Returns false if they
+   * never had a name there, which means that joining was not finished.
+   */
+  async function openedAsRemoved(strandId: string, reason: StrandSeatUnobtainableError['reason']): Promise<boolean> {
+    if (reason !== 'not-admitted' || !host.node) return false;
+    const strand = await opened(host.node, strandId);
+    if (!strand || !(await strand.players()).some(p => p.id === strand.memberKey)) return false;
+    strand.markRemoved();
+    await summarize(strandId);
+    refreshSummaries();
+    return true;
+  }
+
   /** Attaches a strand and waits until it can be used, however many callers ask. */
   function attach(strandRow: StrandRow, founder?: false): Promise<void> {
     const strandId = strandRow.Id;
@@ -257,10 +272,13 @@ export function createLiveModel(host: NodeHost, store: TextStore, defaultRelay: 
           await attachStrandWhenWritable(node, {
             strandRow, sAppConfig: getScoreSAppConfig(), ...(founder === undefined ? {} : { founder }),
           });
-          if (!(await opened(node, strandId))) throw new Error('The strand opened without a database');
+          const strand = await opened(node, strandId);
+          if (!strand) throw new Error('The strand opened without a database');
+          strand.markRemoved(false);
           await remember(strandId, {});
           await summarize(strandId);
         } catch (error) {
+          if (founder === undefined && error instanceof StrandSeatUnobtainableError && await openedAsRemoved(strandId, error.reason)) return;
           failed.add(strandId);
           refreshSummaries();
           throw error;
@@ -285,6 +303,9 @@ export function createLiveModel(host: NodeHost, store: TextStore, defaultRelay: 
     host.on('strand:queue-state', () => listeners.notify());
     // Not certain to arrive: the others stop talking to a removed member at once (docs/Sereus.md).
     host.on('strand:revoked', ({ strandId }) => open.get(strandId)?.strand.markRemoved());
+    host.on('strand:seat-unobtainable', ({ strandId, reason }) => {
+      if (open.has(strandId)) openedAsRemoved(strandId, reason).catch(error => console.warn(`[score] ${messageOf(error)}`));
+    });
     host.on('strand:offline-status', ({ strandId, status: change }) => {
       if (change.kind === 'committed') {
         settled(change.transactionId);

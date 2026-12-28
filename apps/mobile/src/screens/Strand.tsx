@@ -42,7 +42,12 @@ export function Strand({ navigation, route }: ScreenProps<'Strand'>) {
     else await forget(left.kind === 'unsent' ? strings.strand.unsentLeave : strings.strand.leaveFailed);
   };
 
-  if (!data) return <><StatusBanner strandId={strandId} /><Page><Busy text={strings.strands.opening} /></Page></>;
+  if (!data) return <><StatusBanner strandId={strandId} />
+    <Page>
+      {summary?.state === 'failed' ? <Txt center>{strings.strands.failed}</Txt> : <Busy text={strings.strands.opening} />}
+      <Button label={strings.strand.leave} kind="plain" busy={leaving} onPress={() => { void leave(); }} testID="leave-strand" />
+    </Page>
+  </>;
   const isManager = data.managers.includes(data.me);
   const gone = !!model.strand(strandId)?.removed;
   const managerNames = data.players.filter(p => p.id === p.keeperKey && data.managers.includes(p.id)).map(p => p.name);

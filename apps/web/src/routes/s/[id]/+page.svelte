@@ -67,7 +67,7 @@
     <button type="button" onclick={() => { localStorage.setItem(KEPT, '1'); told = true; }}>{strings.web.gotIt}</button></div>
 {/if}
 <main class="page">
-  {#if !data}<p class="muted center">{strings.strands.opening}</p>{:else}
+  {#if !data}<p class="muted center">{summary?.state === 'failed' ? strings.strands.failed : strings.strands.opening}</p>{:else}
     {#if data.waiting.includes(data.me)}<p class="banner">{strings.members.waitingNote}</p>{/if}
     <a class="card" href={paths.members(id)}>
       <span class="top"><strong>{strings.strand.members}</strong><span class="muted">{data.members.length}</span></span>
@@ -78,12 +78,12 @@
     <h2>{strings.strand.games}</h2>
     {#each kept as a (a.id)}{@render row(a)}{:else}<p class="muted">{strings.strand.noGames}</p>{/each}
     {#if isManager}<a class="button primary" href={paths.newGame(id)}>{strings.strand.newGame}</a>
-    {:else}<p class="muted small">{strings.strand.managersCreate(listNames(managerNames))}</p>{/if}
+    {:else if !live().strand(id)?.removed}<p class="muted small">{strings.strand.managersCreate(listNames(managerNames))}</p>{/if}
     {#if removed.length}
       <button class="button plain" type="button" aria-expanded={showRemoved} onclick={() => { showRemoved = !showRemoved; }}>
         {showRemoved ? strings.strand.hideRemoved : strings.strand.showRemoved(removed.length)}</button>
       {#if showRemoved}{#each removed as a (a.id)}{@render row(a)}{/each}{/if}
     {/if}
-    <button class="button plain" type="button" disabled={leaving} onclick={leave}>{strings.strand.leave}</button>
   {/if}
+  <button class="button plain" type="button" disabled={leaving} onclick={leave}>{strings.strand.leave}</button>
 </main>

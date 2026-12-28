@@ -108,11 +108,22 @@ export class ScoreStrand {
   /** Whether a manager has taken this member off the strand. One read may be behind, so it takes two. */
   get removed(): boolean { return this.missedMe >= 2; }
 
-  /** Sereus says that this member was removed. Being on the member list again undoes it. */
-  markRemoved(): void {
-    if (this.removed) return;
-    this.missedMe = 2;
+  /** Sereus said that this member was removed, which this device's own copy of the member list may never show. */
+  private cutOff = false;
+
+  /** Sereus says that this member was removed, or (`false`) that they are on the strand after all. */
+  markRemoved(removed = true): void {
+    if (this.cutOff === removed) return;
+    this.cutOff = removed;
+    this.missedMe = removed ? 2 : 0;
+    if (removed && this.known) this.known = this.asCutOff(this.known);
+    else this.known = null;
     this.onMembership?.();
+  }
+
+  private asCutOff({ members, managers }: Membership): Membership {
+    const others = (keys: string[]) => keys.filter(key => key !== this.memberKey);
+    return { members: others(members), managers: others(managers) };
   }
 
   get memberKey(): string { return this.me.publicKeyB64; }
@@ -155,8 +166,11 @@ export class ScoreStrand {
     return this.reading ??= (async () => {
       const began = Date.now();
       try {
-        const members = (await this.rows.read('select Key from Strand.Member')).map(r => String(r['Key']));
-        const managers = (await this.rows.read('select MemberKey from Strand.Manager')).map(r => String(r['MemberKey']));
+        const read: Membership = {
+          members: (await this.rows.read('select Key from Strand.Member')).map(r => String(r['Key'])),
+          managers: (await this.rows.read('select MemberKey from Strand.Manager')).map(r => String(r['MemberKey'])),
+        };
+        const { members, managers } = this.cutOff ? this.asCutOff(read) : read;
         const before = this.known;
         this.known = { members, managers };
         this.missedMe = members.includes(this.memberKey) ? 0 : this.missedMe + 1;
