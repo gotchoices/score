@@ -224,6 +224,7 @@ export function createLiveModel(host: NodeHost, store: TextStore, defaultRelay: 
       await summarize(strandId).catch(() => undefined);
     }, { label: 'score-list', coalesceMs: 1000, backstopMs: LIST_BACKSTOP_MS, onInvalidate: table => strand.cache.changed(table) });
     strand.cache.track(TABLES);
+    strand.onMembership = () => listeners.notify();
     failed.delete(strandId);
     return strand;
   }
@@ -538,6 +539,11 @@ export function createLiveModel(host: NodeHost, store: TextStore, defaultRelay: 
       try {
         const strand = open.get(strandId)?.strand;
         if (!strand) return { ok: false, kind: 'failed', message: 'The strand is not open' };
+        // A manager has already taken this member off, so there is nobody to tell and nothing more can be sent.
+        if (strand.removed) {
+          const gone = await model.forget(strandId);
+          return gone.ok ? { ok: true } : { ok: false, kind: 'failed', message: gone.error.message };
+        }
         if (!(await drained(strandId))) return { ok: false, kind: 'unsent', message: 'Scores are still waiting to be sent' };
         const members = await strand.memberKeys(true);
         const managers = await strand.managerKeys();

@@ -1,8 +1,8 @@
 import { type Colors, colors, strings } from '@score/resources';
 import { useHeaderHeight } from '@react-navigation/elements';
-import React from 'react';
+import React, { useRef } from 'react';
 import {
-  ActivityIndicator, KeyboardAvoidingView, Pressable, ScrollView, type StyleProp, StyleSheet, Text, TextInput, type TextInputProps, type TextStyle, useColorScheme,
+  ActivityIndicator, KeyboardAvoidingView, Pressable, ScrollView, type ScrollViewInstance, type StyleProp, StyleSheet, Text, TextInput, type TextInputProps, type TextStyle, useColorScheme,
   View, type ViewStyle,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -25,14 +25,24 @@ export function Txt({ tone = 'body', muted, color, center, style, ...props }: {
   );
 }
 
-/** A scrolling page. It ends above the keyboard, which newer versions of Android would let cover the footer. */
-export function Page({ children, footer }: { children: React.ReactNode; footer?: React.ReactNode }) {
+/**
+ * A scrolling page. It ends above the keyboard, which newer versions of Android would let cover the footer.
+ * `items`: how many things a list has. When it grows, the page moves to the end, where the new one is.
+ */
+export function Page({ children, footer, items }: { children: React.ReactNode; footer?: React.ReactNode; items?: number }) {
+  const list = useRef<ScrollViewInstance>(null);
+  const last = useRef(items);
+  const grown = useRef(false);
+  if (items !== undefined && last.current !== undefined && items > last.current) grown.current = true;
+  last.current = items;
   const c = useColors();
   const insets = useSafeAreaInsets();
   const headerHeight = useHeaderHeight();
   return (
     <KeyboardAvoidingView behavior="padding" keyboardVerticalOffset={headerHeight} style={[styles.fill, { backgroundColor: c.background }]}>
       <ScrollView
+        ref={list}
+        onContentSizeChange={() => { if (grown.current) { grown.current = false; list.current?.scrollToEnd({ animated: true }); } }}
         style={styles.fill}
         contentContainerStyle={[styles.page, { paddingTop: headerHeight ? 16 : 16 + insets.top, paddingBottom: footer ? 16 : 16 + insets.bottom }]}
         keyboardShouldPersistTaps="handled"

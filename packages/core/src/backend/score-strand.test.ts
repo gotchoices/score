@@ -225,3 +225,32 @@ describe('photos', () => {
     expect((await cell()).photos).toBe(0);
   });
 });
+
+describe('membership', () => {
+  it('says so when this member has been removed, but not after a single read', async () => {
+    const { db, as } = await openSample(samples.newGame);
+    const carla = as('carla');
+    let told = 0;
+    carla.onMembership = () => { told++; };
+    await carla.memberKeys(true);
+    await db.exec('delete from Strand.Member where Key = ?', [carla.memberKey]);
+    await carla.memberKeys(true);
+    expect([carla.removed, told]).toEqual([false, 1]);
+    await carla.memberKeys(true);
+    expect([carla.removed, told]).toEqual([true, 2]);
+    await carla.memberKeys(true);
+    expect(told).toBe(2);
+  });
+
+  it('looks at the members again when a new player appears', async () => {
+    const { db, as } = await openSample({ ...samples.newGame, memberKeys: ['ann', 'bob'] });
+    const ann = as('ann');
+    const carla = as('carla');
+    expect(await ann.memberKeys()).toHaveLength(2);
+    const told = new Promise<void>(resolve => { ann.onMembership = resolve; });
+    await db.exec('insert into Strand.Member values (?)', [carla.memberKey]);
+    await ann.players();
+    await told;
+    expect(await ann.memberKeys()).toContain(carla.memberKey);
+  });
+});

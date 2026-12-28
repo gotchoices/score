@@ -41,6 +41,7 @@ export const strings = {
     failed: (why: string) => `Sereus could not start: ${why}`,
     unsent: (n: number) => `${count(n, 'change', 'changes')} not sent yet`,
     held: 'Waiting for more of the others to open Score. What you entered is safe here, and will be sent then.',
+    removed: 'You are no longer on this strand. What was already on this device stays, but nothing new will arrive.',
     refused: (n: number) => `${count(n, 'change was', 'changes were')} not accepted by the strand and ${n === 1 ? 'was' : 'were'} undone.`,
   },
   newStrand: {

@@ -301,3 +301,12 @@ test('a manager can create a feedback activity', async () => {
   await press('create-game');
   await sees(strings.feedback.empty);
 });
+
+test('someone who was removed is told, and is not offered to score', async () => {
+  await open({ game: { ...samples.fridayRummy, memberKeys: ['ann', 'bob'] }, viewer: 'carla' });
+  const strand = await until(() => model.strand('sample') ?? undefined);
+  await act(async () => { await strand.memberKeys(true); await strand.memberKeys(true); });
+  await openGame();
+  await sees('You are no longer on this strand');
+  expect(byId('enter-next')).toBeUndefined();
+});

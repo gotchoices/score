@@ -83,7 +83,7 @@ export function Feedback({ navigation, route }: ScreenProps<'Feedback'>) {
     <>
       <StatusBanner strandId={strandId} />
       {finishedBy ? <Banner text={strings.sheet.finishedBy(nameOf(finishedBy))} /> : null}
-      <Page footer={mine && !finished ? <Button label={t.addTopic} onPress={() => navigation.navigate('NewTopic', { strandId, activityId })} testID="add-topic" /> : undefined}>
+      <Page items={mine ? topics.length : undefined} footer={mine && !finished ? <Button label={t.addTopic} onPress={() => navigation.navigate('NewTopic', { strandId, activityId })} testID="add-topic" /> : undefined}>
         {topics.length ? topics.map(view => (
           <TopicCard key={view.topic.id} view={view} mine={mine} unsent={unsent.has(view.topic.id)}
             onManage={() => setOpen({ kind: 'topic', topicId: view.topic.id })}

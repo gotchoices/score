@@ -28,7 +28,11 @@ export function Grid({ sheet, activityId, memberKey, unsent, onPress }: Props) {
   const me = sheet.columns.find(column => column.player.id === memberKey);
   const others = displayOrder(sheet).filter(column => column !== me);
   const roundWidth = ROUND_WIDTH * scale;
-  const columnWidth = Math.max(MIN_COLUMN * scale, (width - 2 * EDGE - roundWidth) / Math.max(sheet.columns.length, 1));
+  const room = width - 2 * EDGE - roundWidth;
+  const least = MIN_COLUMN * scale;
+  // When they don't all fit, half of one shows at the edge, so nobody is out of sight without a hint.
+  const shown = sheet.columns.length * least <= room ? Math.max(sheet.columns.length, 1) : Math.max(Math.floor(room / least - 0.5), 1) + 0.5;
+  const columnWidth = room / shown;
   const rowHeight = 48 * scale;
   const rounds = roundsToShow(sheet);
 

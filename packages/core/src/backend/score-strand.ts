@@ -62,6 +62,7 @@ export function parseRegularSettings(json: string): RegularSettings {
 }
 
 interface Membership { members: string[]; managers: string[] }
+const sameKeys = (a: string[], b: string[]): boolean => a.length === b.length && a.every(key => b.includes(key));
 /** How soon membership is read again: usually, and after a read that took longer than `SLOW_MS`. */
 const PROMPT_MS = 3000;
 const RELAXED_MS = 60_000;
@@ -95,6 +96,15 @@ export class ScoreStrand {
   private reading: Promise<Membership> | null = null;
   private readAgainAt = 0;
   private readonly askedAbout = new Set<string>();
+  private readonly newcomers = new Set<string>();
+  /** Reads of the members in a row that did not have this member. */
+  private missedMe = 0;
+
+  /** Called when the members or managers have changed, or it is clear that this member was removed. */
+  onMembership?: () => void;
+
+  /** Whether a manager has taken this member off the strand. One read may be behind, so it takes two. */
+  get removed(): boolean { return this.missedMe >= 2; }
 
   get memberKey(): string { return this.me.publicKeyB64; }
 
@@ -138,9 +148,13 @@ export class ScoreStrand {
       try {
         const members = (await this.rows.read('select Key from Strand.Member')).map(r => String(r['Key']));
         const managers = (await this.rows.read('select MemberKey from Strand.Manager')).map(r => String(r['MemberKey']));
-        return (this.known = { members, managers });
+        const before = this.known;
+        this.known = { members, managers };
+        this.missedMe = members.includes(this.memberKey) ? 0 : this.missedMe + 1;
+        if (this.missedMe === 2 || (before && !(sameKeys(before.members, members) && sameKeys(before.managers, managers)))) this.onMembership?.();
+        return this.known;
       } finally {
-        this.readAgainAt = Date.now() + (Date.now() - began > SLOW_MS ? RELAXED_MS : PROMPT_MS);
+        this.readAgainAt = Date.now() + (Date.now() - began > SLOW_MS && this.missedMe !== 1 ? RELAXED_MS : PROMPT_MS);
         this.reading = null;
       }
     })();
@@ -188,8 +202,14 @@ export class ScoreStrand {
   }
 
   async players(): Promise<Player[]> {
-    return (await this.rows.look('select Id, KeeperKey, Name from App.Player order by Name, Id'))
+    const players = (await this.rows.look('select Id, KeeperKey, Name from App.Player order by Name, Id'))
       .map(r => ({ id: String(r['Id']), keeperKey: String(r['KeeperKey']), name: String(r['Name']) }));
+    // A name nobody had before means that someone has joined. Once each, since those who left keep theirs.
+    const members = this.known?.members;
+    const joined = members ? players.filter(p => p.id === p.keeperKey && !members.includes(p.id) && !this.newcomers.has(p.id)) : [];
+    for (const { id } of joined) this.newcomers.add(id);
+    if (joined.length) this.membership(true).catch(() => undefined);
+    return players;
   }
 
   /** Creates or renames a player this member keeps. Without `playerId`, the member's own. */

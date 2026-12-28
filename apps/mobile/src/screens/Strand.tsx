@@ -44,6 +44,7 @@ export function Strand({ navigation, route }: ScreenProps<'Strand'>) {
 
   if (!data) return <><StatusBanner strandId={strandId} /><Page><Busy text={strings.strands.opening} /></Page></>;
   const isManager = data.managers.includes(data.me);
+  const gone = !!model.strand(strandId)?.removed;
   const managerNames = data.players.filter(p => p.id === p.keeperKey && data.managers.includes(p.id)).map(p => p.name);
   const open = (a: ActivitySummary) => {
     if (a.type === 'regular') navigation.navigate('Sheet', { strandId, activityId: a.id });
@@ -62,7 +63,7 @@ export function Strand({ navigation, route }: ScreenProps<'Strand'>) {
       {data.waiting.includes(data.me) ? <Banner text={strings.members.waitingNote} /> : null}
       <Page footer={isManager
         ? <Button label={strings.strand.newGame} onPress={() => navigation.navigate('NewGame', { strandId })} testID="new-game" />
-        : <Txt tone="small" muted center>{strings.strand.managersCreate(listNames(managerNames))}</Txt>}
+        : gone ? null : <Txt tone="small" muted center>{strings.strand.managersCreate(listNames(managerNames))}</Txt>}
       >
         <Row title={strings.strand.members} detail={listNames(data.players.filter(p => data.members.includes(p.id)).map(p => p.name))}
           right={String(data.members.length)} onPress={() => navigation.navigate('Members', { strandId })} testID="open-members" />
