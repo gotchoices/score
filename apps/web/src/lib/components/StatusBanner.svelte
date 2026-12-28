@@ -4,7 +4,7 @@
 
   let { strandId }: { strandId?: string } = $props();
   const status = $derived(live().status());
-  const removed = $derived(!!strandId && !!live().strand(strandId)?.removed);
+  const removed = $derived(!!strandId && !!(live().strand(strandId)?.removed || live().strands().find(s => s.id === strandId)?.removed));
   const unsent = $derived(strandId ? live().unsent(strandId) : null);
 </script>
 

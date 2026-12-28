@@ -227,7 +227,7 @@ export function createLiveModel(host: NodeHost, store: TextStore, defaultRelay: 
       await summarize(strandId).catch(() => undefined);
     }, { label: 'score-list', coalesceMs: 1000, backstopMs: LIST_BACKSTOP_MS, onInvalidate: table => strand.cache.changed(table) });
     strand.cache.track(TABLES);
-    strand.onMembership = () => listeners.notify();
+    strand.onMembership = () => { void remember(strandId, { removed: strand.removed || undefined }); listeners.notify(); };
     failed.delete(strandId);
     return strand;
   }
@@ -247,16 +247,17 @@ export function createLiveModel(host: NodeHost, store: TextStore, defaultRelay: 
   }
 
   /**
-   * Opens a strand that can only be read, because this member was removed from it. Returns false if they
-   * never had a name there, which means that joining was not finished.
+   * Opens a strand that can only be read, because this member was removed from it. Returns false if it was
+   * never open here before, which means that joining was not finished. Reads nothing before saying so:
+   * with nobody left to answer, a read can take minutes.
    */
   async function openedAsRemoved(strandId: string, reason: StrandSeatUnobtainableError['reason']): Promise<boolean> {
     if (reason !== 'not-admitted' || !host.node) return false;
+    if (!records.get('strands').find(s => s.id === strandId)?.name) return false;
     const strand = await opened(host.node, strandId);
-    if (!strand || !(await strand.players()).some(p => p.id === strand.memberKey)) return false;
+    if (!strand) return false;
     strand.markRemoved();
-    await summarize(strandId);
-    refreshSummaries();
+    await remember(strandId, { removed: true });
     return true;
   }
 
@@ -275,7 +276,7 @@ export function createLiveModel(host: NodeHost, store: TextStore, defaultRelay: 
           const strand = await opened(node, strandId);
           if (!strand) throw new Error('The strand opened without a database');
           strand.markRemoved(false);
-          await remember(strandId, {});
+          await remember(strandId, { removed: undefined });
           await summarize(strandId);
         } catch (error) {
           if (founder === undefined && error instanceof StrandSeatUnobtainableError && await openedAsRemoved(strandId, error.reason)) return;
@@ -563,9 +564,10 @@ export function createLiveModel(host: NodeHost, store: TextStore, defaultRelay: 
     async leave(strandId): Promise<LeaveResult> {
       try {
         const strand = open.get(strandId)?.strand;
-        if (!strand) return { ok: false, kind: 'failed', message: 'The strand is not open' };
+        const known = records.get('strands').find(s => s.id === strandId);
+        if (!strand && !known?.removed) return { ok: false, kind: 'failed', message: 'The strand is not open' };
         // A manager has already taken this member off, so there is nobody to tell and nothing more can be sent.
-        if (strand.removed) {
+        if (!strand || strand.removed) {
           const gone = await model.forget(strandId);
           return gone.ok ? { ok: true } : { ok: false, kind: 'failed', message: gone.error.message };
         }

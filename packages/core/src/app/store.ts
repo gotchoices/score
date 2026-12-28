@@ -14,6 +14,8 @@ export interface KnownStrand {
   lastActive: string;
   /** Started here, so invitations can be made here. */
   founded?: boolean;
+  /** Removed by a manager. Kept here because Sereus itself forgets such a strand. */
+  removed?: boolean | undefined;
 }
 
 interface Records {

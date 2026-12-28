@@ -12,6 +12,8 @@ export interface StrandSummary {
   lastActive: string;
   /** `opening`: Sereus is starting it. `failed`: it could not be started, and will be retried. */
   state: 'opening' | 'open' | 'failed';
+  /** A manager has taken this member off it. Sereus stops offering it, so it won't open after a restart. */
+  removed?: boolean | undefined;
 }
 
 export interface ModelStatus {

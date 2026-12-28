@@ -67,7 +67,7 @@
     <button type="button" onclick={() => { localStorage.setItem(KEPT, '1'); told = true; }}>{strings.web.gotIt}</button></div>
 {/if}
 <main class="page">
-  {#if !data}<p class="muted center">{summary?.state === 'failed' ? strings.strands.failed : strings.strands.opening}</p>{:else}
+  {#if !data}<p class="muted center">{summary?.removed ? '' : summary?.state === 'failed' ? strings.strands.failed : strings.strands.opening}</p>{:else}
     {#if data.waiting.includes(data.me)}<p class="banner">{strings.members.waitingNote}</p>{/if}
     <a class="card" href={paths.members(id)}>
       <span class="top"><strong>{strings.strand.members}</strong><span class="muted">{data.members.length}</span></span>

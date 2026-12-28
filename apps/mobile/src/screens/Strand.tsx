@@ -44,7 +44,7 @@ export function Strand({ navigation, route }: ScreenProps<'Strand'>) {
 
   if (!data) return <><StatusBanner strandId={strandId} />
     <Page>
-      {summary?.state === 'failed' ? <Txt center>{strings.strands.failed}</Txt> : <Busy text={strings.strands.opening} />}
+      {summary?.removed ? null : summary?.state === 'failed' ? <Txt center>{strings.strands.failed}</Txt> : <Busy text={strings.strands.opening} />}
       <Button label={strings.strand.leave} kind="plain" busy={leaving} onPress={() => { void leave(); }} testID="leave-strand" />
     </Page>
   </>;

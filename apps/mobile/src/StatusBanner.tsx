@@ -8,7 +8,7 @@ export function StatusBanner({ strandId }: { strandId?: string }) {
   const model = useModel();
   const status = model.status();
   const unsent = strandId ? model.unsent(strandId) : null;
-  if (strandId && model.strand(strandId)?.removed) return <Banner tone="warning" text={strings.status.removed} />;
+  if (strandId && (model.strand(strandId)?.removed || model.strands().find(s => s.id === strandId)?.removed)) return <Banner tone="warning" text={strings.status.removed} />;
   return (
     <>
       {status.node === 'failed' ? (

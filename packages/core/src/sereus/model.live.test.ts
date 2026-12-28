@@ -18,10 +18,10 @@ describe('the live model', () => {
   let link: string;
   let game: string;
 
-  const modelFor = async (name: string): Promise<ScoreModel> => {
+  const modelFor = async (name: string, store = memoryStore()): Promise<ScoreModel> => {
     const node = await startParty(name, relay.addr, 'offline');
     nodes.push(node);
-    const model = createLiveModel(hostOf(node, relay.addr), memoryStore(), relay.addr);
+    const model = createLiveModel(hostOf(node, relay.addr), store, relay.addr);
     await model.start();
     await model.setProfileName(name);
     return model;
@@ -159,5 +159,19 @@ describe('the live model', () => {
   it('forgets a strand when the last member leaves', async () => {
     expect(await bob.leave(strandId)).toEqual({ ok: true });
     expect(bob.strands()).toEqual([]);
+  });
+
+  it('remembers being removed after Sereus has forgotten the strand, and can then leave it', async () => {
+    const store = memoryStore();
+    const eve = await modelFor('Eve', store);
+    const created = await eve.createStrand('Old group');
+    if (!created.ok) throw new Error(created.error.message);
+    eve.strand(created.value)!.markRemoved();
+    await until(async () => eve.strands()[0]?.removed === true, 'the removal to be recorded');
+    // A node that was never on the strand stands for Sereus after a restart, when it no longer offers it.
+    const later = await modelFor('Eve again', store);
+    expect(later.strands()).toMatchObject([{ id: created.value, name: 'Old group', removed: true }]);
+    expect(await later.leave(created.value)).toEqual({ ok: true });
+    expect(later.strands()).toEqual([]);
   });
 });

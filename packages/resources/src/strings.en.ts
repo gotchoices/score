@@ -33,6 +33,7 @@ export const strings = {
     emptyTitle: 'No strands yet',
     emptyBody: 'A strand is a group and the scores it shares. Start one for your table, or join one with an invitation.',
     start: 'Start a strand', join: 'Join with an invitation', settings: 'Settings',
+    removed: 'You are no longer on this strand',
     playing: (activity: string) => `Now: ${activity}`, noGame: 'Nothing in progress', opening: 'Opening…', failed: "Couldn't open. It will be tried again.",
     unnamed: 'New strand',
   },
@@ -41,7 +42,7 @@ export const strings = {
     failed: (why: string) => `Sereus could not start: ${why}`,
     unsent: (n: number) => `${count(n, 'change', 'changes')} not sent yet`,
     held: 'Waiting for more of the others to open Score. What you entered is safe here, and will be sent then.',
-    removed: 'You are no longer on this strand. What was already on this device stays, but nothing new will arrive.',
+    removed: 'You are no longer on this strand, so nothing new will arrive. Ask for a new invitation to come back.',
     refused: (n: number) => `${count(n, 'change was', 'changes were')} not accepted by the strand and ${n === 1 ? 'was' : 'were'} undone.`,
   },
   newStrand: {

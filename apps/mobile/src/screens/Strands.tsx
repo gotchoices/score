@@ -8,6 +8,7 @@ import { StatusBanner } from '../StatusBanner';
 import { Button, Page, Row, Txt, useColors } from '../ui';
 
 const detail = (strand: StrandSummary): string => {
+  if (strand.removed) return strings.strands.removed;
   if (strand.state === 'failed') return strings.strands.failed;
   const game = strand.activeGame ? strings.strands.playing(strand.activeGame) : strings.strands.noGame;
   return strand.state === 'opening' ? `${strings.strands.opening} ${strand.activeGame ? game : ''}`.trim() : game;
