@@ -14,7 +14,7 @@ Each follows the mobile screen of the same name ([mobile screens](../../mobile/s
 | Score sheet | `/s/:id/game/:game` | 04, 05, 06, 08, 09, 10, 12 | A table that uses the full width. A round can be entered from the keyboard alone. Photos open in a dialog |
 | Players | `/s/:id/game/:game/players` | 06, 08 | |
 | Presentation view | `/s/:id/game/:game/present` | web 03 | Web only. Large, best first, no controls. Escape leaves |
-| Feedback, change its name | `/s/:id/feedback/:activity`, `…/edit` | 13, 14 | |
-| Add a topic | `/s/:id/feedback/:activity/topic` | 13 | |
-| Presentation view of feedback | `/s/:id/feedback/:activity/present` | web 03 | Web only. Starts by choosing the topics, and whether to show names. Nothing is shown until then. Escape leaves |
+| Feedback, change its name | `/s/:id/feedback/:activity`, `…/edit` | 13, 14, 17 | |
+| Add a topic | `/s/:id/feedback/:activity/topic` | 13, 17 | |
+| Presentation view of feedback | `/s/:id/feedback/:activity/present` | 17, web 03 | Web only. Starts by choosing the topics, the ranking, or both, and whether to show names. Nothing is shown until then. Escape leaves |
 | Settings | `/settings` | | |

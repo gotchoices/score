@@ -1,6 +1,6 @@
 import { generatePrivateKey, getPublicKey } from '@optimystic/quereus-plugin-crypto';
 import {
-  answerCount, buildFeedback, type FeedbackActivity, type FeedbackView, parseTopicSettings, type Topic, TOPIC_KINDS, type TopicKind,
+  answerCount, buildFeedback, type FeedbackActivity, type FeedbackView, groupTopics, MAX_ENTRIES, MAX_QUESTIONS, parseTopicSettings, type Topic, TOPIC_KINDS, type TopicKind,
   type TopicSettings,
 } from '../model/feedback.js';
 import { isFinished } from '../model/history.js';
@@ -30,6 +30,15 @@ export interface NewTopic {
   oneTime: boolean;
   isOpen: boolean;
   settings: TopicSettings;
+}
+
+/** Entries to be scored, such as the acts of a contest, and the questions asked about each. */
+export interface NewRatings extends Pick<NewTopic, 'anonymous' | 'oneTime' | 'isOpen'> {
+  entries: string[];
+  questions: string[];
+  /** The highest score. */
+  top: number;
+  showTotals: TopicSettings['showTotals'];
 }
 
 /** What feedback needs from the rest of the strand. */
@@ -105,6 +114,53 @@ export class FeedbackTopics {
     return added.ok ? ok(id) : added;
   }
 
+  /** Adds a topic for each question about each entry. All of them are added, or none. */
+  async addRatings(activityId: string, ratings: NewRatings): Promise<Result> {
+    const tidy = (list: string[]): string[] => [...new Set(list.map(text => text.trim()).filter(Boolean))];
+    const [entries, questions] = [tidy(ratings.entries), tidy(ratings.questions)];
+    if (!entries.length || entries.length > MAX_ENTRIES || !questions.length || questions.length > MAX_QUESTIONS) {
+      return fail('invalid-input', 'There are too few or too many entries or questions');
+    }
+    const topics = await this.list(activityId);
+    if (topics.some(t => t.kind === 'rating' && entries.includes(t.settings.entry ?? ''))) return fail('duplicate', 'An entry of that name is there already');
+    const last = Math.max(0, ...topics.map(t => t.position));
+    const rows = entries.flatMap(entry => questions.map(question => ({ entry, question }))).map(({ entry, question }, index) => ({
+      Id: this.makeId(), ActivityId: activityId, Position: last + index + 1, Prompt: question, Kind: 'rating',
+      Anonymous: ratings.anonymous ? 1 : 0, OneTime: ratings.oneTime ? 1 : 0,
+      Settings: JSON.stringify({ entry, top: ratings.top, showTotals: ratings.showTotals } satisfies TopicSettings),
+      IsOpen: ratings.isOpen ? 1 : 0, Revision: 1,
+    }));
+    return this.rows.insertAll('Topic', rows);
+  }
+
+  /** The questions and settings of the entry added last, to be used for another. Null if there is none. */
+  async lastRatings(activityId: string): Promise<Omit<NewRatings, 'entries' | 'isOpen'> | null> {
+    const group = groupTopics(await this.list(activityId), t => t).filter(([t]) => t!.kind === 'rating').at(-1);
+    const [first] = group ?? [];
+    if (!group || !first) return null;
+    return {
+      questions: group.map(t => t.prompt), top: answerCount(first), anonymous: first.anonymous, oneTime: first.oneTime, showTotals: first.settings.showTotals,
+    };
+  }
+
+  /** Opens or closes every question about an entry. */
+  setEntryOpen(activityId: string, entry: string, open: boolean): Promise<Result> {
+    return this.changeEntry(activityId, entry, () => ({ IsOpen: open ? 1 : 0 }));
+  }
+
+  /** Renames an entry. Once someone has scored it, it is marked as reworded. */
+  async renameEntry(activityId: string, entry: string, name: string): Promise<Result> {
+    const renamed = name.trim();
+    if (!renamed) return fail('invalid-input', 'An entry needs a name');
+    if (renamed === entry) return ok(undefined);
+    const topics = await this.list(activityId);
+    if (topics.some(t => t.kind === 'rating' && t.settings.entry === renamed)) return fail('duplicate', 'An entry of that name is there already');
+    const answered = new Set((await this.rows.read('select distinct TopicId from App.Answer where ActivityId = ?', [activityId])).map(r => String(r['TopicId'])));
+    return this.changeEntry(activityId, entry, row => ({
+      Settings: JSON.stringify({ ...settingsObject(String(row['Settings'])), entry: renamed, ...(answered.has(String(row['Id'])) ? { reworded: true } : {}) }),
+    }));
+  }
+
   setOpen(topicId: string, open: boolean): Promise<Result> {
     return this.change(topicId, () => ({ IsOpen: open ? 1 : 0 }));
   }
@@ -119,16 +175,16 @@ export class FeedbackTopics {
     });
   }
 
-  /** Moves a topic one place up or down the list. */
+  /** Moves a topic one place up or down the list. An entry moves with all its questions. */
   async move(activityId: string, topicId: string, by: -1 | 1): Promise<Result> {
-    const order = (await this.rows.read('select Id, Position from App.Topic where ActivityId = ? order by Position, Id', [activityId]));
-    const from = order.findIndex(r => r['Id'] === topicId);
+    const order = groupTopics(await this.list(activityId), t => t);
+    const from = order.findIndex(group => group.some(t => t.id === topicId));
     const to = from + by;
     if (from < 0 || !order[to]) return ok(undefined);
     [order[from], order[to]] = [order[to]!, order[from]!];
-    for (const [index, row] of order.entries()) {
-      if (Number(row['Position']) === index + 1) continue;
-      const moved = await this.change(String(row['Id']), () => ({ Position: index + 1 }));
+    for (const [index, topic] of order.flat().entries()) {
+      if (topic.position === index + 1) continue;
+      const moved = await this.change(topic.id, () => ({ Position: index + 1 }));
       if (!moved.ok) return moved;
     }
     return ok(undefined);
@@ -165,6 +221,19 @@ export class FeedbackTopics {
       await this.keys.save(topicId, key);
     }
     return signerOf(key);
+  }
+
+  /** An activity's topics, in order. */
+  private async list(activityId: string): Promise<Topic[]> {
+    return (await this.rows.read(`select ${COLUMNS} from App.Topic where ActivityId = ? order by Position, Id`, [activityId])).map(toTopic);
+  }
+
+  private async changeEntry(activityId: string, entry: string, changes: (row: Read) => Row): Promise<Result> {
+    for (const topic of (await this.list(activityId)).filter(t => t.kind === 'rating' && t.settings.entry === entry)) {
+      const changed = await this.change(topic.id, changes);
+      if (!changed.ok) return changed;
+    }
+    return ok(undefined);
   }
 
   /** Changes some of a topic's columns. The others keep what they have, including settings from a newer app. */

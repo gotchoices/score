@@ -292,6 +292,49 @@ test('the teacher adds a topic from its text and kind, then closes and rewords i
   await until(async () => (await topicNow()).prompt === 'What next?');
 });
 
+const openContest = async (viewer: string) => {
+  await open({ feedback: 'contest', viewer });
+  await press('strand-row');
+  await press('game-row');
+  await until(() => byId('ranking'));
+};
+const contest = async () => (await model.strand('sample')!.feedbackActivity((await model.strand('sample')!.activities())[0]!.id))!;
+
+test('someone in the audience scores the open act, and then sees its average and place', async () => {
+  await openContest('sam');
+  await sees(strings.feedback.waitingAnswer);
+  const score = async (question: string, value: number) => {
+    const target = await until(() => app.root.findAll(n => n.props.testID === 'entry-Mia sings')[0]?.findAll(n => n.props.testID === `question-${question}`)[0]
+      ?.findAll(n => n.props.testID === `answer-${value}` && n.props.onPress && !n.props.disabled).at(-1));
+    await act(async () => { target.props.onPress(); });
+  };
+  await score('Skill', 9);
+  await until(async () => (await contest()).items[0]!.entry!.topics[0]!.mine !== null);
+  await score('Fun', 9);
+  await seesCell('1. Mia sings: 9.33 out of 10. Scored by 6 people');
+  await seesCell('2. The Jugglers: 7.2 out of 10. Scored by 5 people');
+  expect(byId('manage-Mia sings')).toBeUndefined();
+});
+
+test('the host adds a late act with the same questions, opens it and renames it', async () => {
+  await openContest('rivera');
+  await press('add-topic');
+  await press('topic-kind-rating');
+  await until(() => byId('topic-questions')?.props.value === 'Skill\nFun');
+  await type('topic-entries', 'Late act\n\n');
+  await press('save-topic');
+  await until(() => byId('entry-Late act'));
+  await press('manage-Late act');
+  await press('toggle-entry');
+  await until(async () => (await contest()).items[3]!.entry!.isOpen);
+  await press('manage-Late act');
+  await press('rename-entry');
+  await type('entry-name', 'Yo-yo');
+  await press('save-entry-name');
+  await until(() => byId('entry-Yo-yo'));
+  expect((await contest()).items[3]!.entry).toMatchObject({ name: 'Yo-yo', isOpen: true, topics: [{ topic: { anonymous: true } }, {}] });
+});
+
 test('a manager can create a feedback activity', async () => {
   await open({ viewer: 'ann' });
   await press('strand-row');

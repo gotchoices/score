@@ -8,6 +8,7 @@
   const topic = $derived(view.topic);
   const labels = $derived(answerLabels(topic, view.tally.length));
   const most = $derived(Math.max(1, ...view.tally.map(x => x.count)));
+  const scorers = $derived(view.tally.flatMap(x => x.names.map(name => `${name} ${x.value + 1}`)).join(', '));
 </script>
 
 <div class="results">
@@ -21,6 +22,9 @@
   {:else if view.results === 'answer-first'}<p class="muted">{t.answerFirst}</p>
   {:else if view.results === 'too-few'}<p class="muted">{t.tooFew(view.count, MIN_ANONYMOUS)}</p>
   {:else if !view.count}<p class="muted">{t.count(0)}</p>
+  {:else if topic.kind === 'rating'}
+    <span><strong class="big">{t.average(view.average!)}</strong> {t.outOf(view.tally.length)}</span>
+    <p class="muted">{t.scoredBy(view.count)}{#if names && scorers}: {scorers}{/if}</p>
   {:else if topic.kind === 'scale'}
     <strong class="big">{leanText(topic, view.lean!)}</strong>
     <div class="bars">

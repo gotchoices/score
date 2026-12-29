@@ -13,6 +13,7 @@ export function answerLabels({ kind, settings }: Labelled, size: number): string
     case 'level': return settings.labels ?? [];
     case 'choice': return settings.options ?? [];
     case 'scale': return Array.from({ length: size }, (_, i) => t.position(i + 1, size, settings.low ?? '', settings.high ?? ''));
+    case 'rating': return Array.from({ length: size }, (_, i) => t.points(i + 1, size));
     default: return [];
   }
 }

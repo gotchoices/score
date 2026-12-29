@@ -74,3 +74,48 @@ test('the presentation view shows only what is picked, and names only when asked
   await page.keyboard.press('Escape');
   await expect(page.getByRole('link', { name: 'Add a topic' })).toBeVisible();
 });
+
+async function openContest(page: Page, viewer: string): Promise<void> {
+  await page.goto(`?sample=contest&as=${viewer}#/`);
+  await page.locator('main a.card').first().click();
+  await page.locator('main a.card[href*="/feedback/"]').click();
+  await expect(topic(page, 'Ranking')).toBeVisible();
+}
+
+test('the audience scores an act, and its place appears', async ({ page }) => {
+  await openContest(page, 'sam');
+  const mia = topic(page, 'Mia sings');
+  await expect(mia).toContainText('Score every question');
+  for (const question of ['Skill', 'Fun']) {
+    const group = mia.getByRole('group', { name: question, exact: true });
+    await group.getByRole('button', { name: '10 out of 10' }).click();
+    await expect(group.getByRole('button', { name: '10 out of 10' })).toHaveAttribute('aria-pressed', 'true');
+  }
+  await expect(mia).toContainText('9.33');
+  await expect(topic(page, 'Ranking').getByRole('row').first()).toContainText('Mia sings');
+  await shot(page, 'contest-audience');
+});
+
+test('the host adds acts, opens one, and shows only the ranking', async ({ page }) => {
+  await openContest(page, 'rivera');
+  await shot(page, 'contest-host');
+  await page.getByRole('link', { name: 'Add a topic' }).click();
+  await page.getByText('Score several entries').click();
+  await expect(page.getByLabel('What to score each one for')).toHaveValue('Skill\nFun');
+  await page.getByLabel('Entries to score').fill('Mia sings\nYo-yo');
+  await shot(page, 'contest-new');
+  await page.getByRole('button', { name: 'Add the entries' }).click();
+  await expect(page.getByText('There is already one with that name.')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.getByLabel('Entries to score').fill('Yo-yo\nMagic');
+  await page.getByRole('button', { name: 'Add the entries' }).click();
+  await topic(page, 'Yo-yo').getByRole('button', { name: 'Manage' }).click();
+  await page.getByRole('button', { name: 'Open for scoring' }).click();
+  await expect(topic(page, 'Yo-yo')).not.toContainText('Closed');
+  await page.locator('header a.wide').click();
+  await page.getByRole('checkbox', { name: 'Ranking' }).check();
+  await page.getByRole('button', { name: 'Presentation view' }).click();
+  await expect(page.getByRole('region')).toHaveCount(1);
+  await expect(page.getByRole('row')).toHaveCount(2);
+  await shot(page, 'contest-present');
+});

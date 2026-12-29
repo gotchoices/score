@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { openFeedbackSample, sampleTopic } from '../local/index.js';
+import { openContestSample, openFeedbackSample, sampleTopic } from '../local/index.js';
 import { buildFeedback, type FeedbackView, type TopicView } from '../model/feedback.js';
 import type { Result } from './result.js';
 import type { ScoreStrand } from './score-strand.js';
@@ -170,5 +170,79 @@ describe('the activity', () => {
   it('holds a class of 100', async () => {
     const { as, activityId } = await openFeedbackSample({ students: 100 });
     expect((await view(as('rivera'), activityId)).topics[1]!.count).toBe(99);
+  });
+});
+
+describe('a contest', () => {
+  const names = (v: FeedbackView): string[] => v.items.map(i => i.entry?.name ?? i.topic!.topic.prompt);
+  const act = (v: FeedbackView, name: string) => v.items.find(i => i.entry?.name === name)!.entry!;
+
+  it('averages the questions about each entry, and ranks the entries', async () => {
+    const { as, activityId } = await openContestSample();
+    const seen = await view(as('rivera'), activityId);
+    // Five people gave 6, 7, 5, 6 and 7 out of 10 (answers count from 0, scores from 1), and two more each to the second.
+    expect(seen.ranking.map(e => [e.rank, e.name, e.average, e.count])).toEqual([[1, 'Mia sings', 9.2, 5], [2, 'The Jugglers', 7.2, 5]]);
+    expect(act(seen, 'Card tricks')).toMatchObject({ average: null, rank: null, isOpen: false, count: 0 });
+    expect(act(seen, 'Mia sings').topics.map(t => t.topic.prompt)).toEqual(['Skill', 'Fun']);
+  });
+
+  it('puts what is open first for the audience, and leaves out what has not been on', async () => {
+    const { as, activityId } = await openContestSample();
+    expect(names(await view(as('sam'), activityId))).toEqual(['Mia sings', 'The Jugglers']);
+    expect(names(await view(as('rivera'), activityId))).toEqual(['The Jugglers', 'Mia sings', 'Card tricks']);
+  });
+
+  it('ranks an entry only once this person may see every result', async () => {
+    const { as, activityId } = await openContestSample();
+    const sam = as('sam');
+    const mia = async () => act(await view(sam, activityId), 'Mia sings');
+    const [skill, fun] = (await mia()).topics.map(t => t.topic.id);
+    // The first act has closed, so Sam, who missed it, sees its result all the same.
+    expect((await view(sam, activityId)).ranking.map(e => e.name)).toEqual(['The Jugglers']);
+    value(await sam.feedback.answer(skill!, 9));
+    expect(await mia()).toMatchObject({ average: null, results: 'answer-first' });
+    value(await sam.feedback.answer(fun!, 9));
+    expect(await mia()).toMatchObject({ average: 9.33, results: 'shown', rank: 1, count: 6 });
+    expect(kind(await sam.feedback.answer(fun!, 10))).toBe('invalid-input');
+  });
+
+  it('gives equal averages the same place, and weighs different top scores alike', async () => {
+    const { as, activityId } = await openFeedbackSample();
+    const rivera = as('rivera');
+    const more = { questions: ['Overall'], anonymous: false, oneTime: false, isOpen: true, showTotals: 'always' as const };
+    value(await rivera.feedback.addRatings(activityId, { ...more, entries: ['A', 'B', 'C'], top: 10 }));
+    value(await rivera.feedback.addRatings(activityId, { ...more, entries: ['D'], top: 5 }));
+    const seen = await view(rivera, activityId);
+    for (const [name, answer] of [['A', 7], ['B', 7], ['C', 1], ['D', 4]] as const) value(await rivera.feedback.answer(act(seen, name).topics[0]!.topic.id, answer));
+    expect((await view(rivera, activityId)).ranking.map(e => [e.rank, e.name])).toEqual([[1, 'D'], [2, 'A'], [2, 'B'], [4, 'C']]);
+  });
+
+  it('opens, moves and renames an entry with all its questions', async () => {
+    const { as, activityId } = await openContestSample();
+    const { feedback } = as('rivera');
+    const now = () => view(as('rivera'), activityId);
+    value(await feedback.move(activityId, act(await now(), 'Card tricks').topics[1]!.topic.id, -1));
+    expect(names(await now())).toEqual(['The Jugglers', 'Card tricks', 'Mia sings']);
+    expect((await now()).topics.map(t => t.topic.position)).toEqual([1, 2, 3, 4, 5, 6]);
+    value(await feedback.setEntryOpen(activityId, 'Card tricks', true));
+    expect(act(await now(), 'Card tricks').topics.every(t => t.topic.isOpen)).toBe(true);
+    value(await feedback.renameEntry(activityId, 'Mia sings', ' Mia and Leo sing '));
+    value(await feedback.renameEntry(activityId, 'Card tricks', 'Magic'));
+    expect(act(await now(), 'Mia and Leo sing').topics.map(t => t.topic.settings.reworded)).toEqual([true, true]);
+    expect(act(await now(), 'Magic').topics.map(t => t.topic.settings.reworded)).toEqual([undefined, undefined]);
+    expect(kind(await feedback.renameEntry(activityId, 'Magic', 'The Jugglers'))).toBe('duplicate');
+  });
+
+  it('takes a late entry with the same questions, but not the same name twice', async () => {
+    const { as, activityId } = await openContestSample();
+    const { feedback } = as('rivera');
+    const last = (await feedback.lastRatings(activityId))!;
+    expect(last).toEqual({ questions: ['Skill', 'Fun'], top: 10, anonymous: true, oneTime: false, showTotals: 'afterAnswer' });
+    value(await feedback.addRatings(activityId, { ...last, entries: ['Late act', ' Late act ', ''], isOpen: false }));
+    expect(names(await view(as('rivera'), activityId))).toEqual(['The Jugglers', 'Mia sings', 'Card tricks', 'Late act']);
+    expect(kind(await feedback.addRatings(activityId, { ...last, entries: ['New', 'Late act'], isOpen: false }))).toBe('duplicate');
+    expect(kind(await feedback.addRatings(activityId, { ...last, entries: [], isOpen: false }))).toBe('invalid-input');
+    expect(kind(await as('sam').feedback.addRatings(activityId, { ...last, entries: ['Mine'], isOpen: true }))).toBe('not-creator');
+    expect(await (await openFeedbackSample()).as('rivera').feedback.lastRatings('none')).toBeNull();
   });
 });

@@ -1,19 +1,21 @@
 <script lang="ts">
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
-  import type { Result, TopicView } from '@score/core';
+  import type { EntryView, Result, TopicView } from '@score/core';
   import { strings } from '@score/resources';
   import { setFinished, setRemoved } from '$lib/activity';
   import Answering from '$lib/components/Answering.svelte';
   import Dialog from '$lib/components/Dialog.svelte';
+  import EntryResult from '$lib/components/EntryResult.svelte';
   import Header from '$lib/components/Header.svelte';
+  import Ranking from '$lib/components/Ranking.svelte';
   import StatusBanner from '$lib/components/StatusBanner.svelte';
   import TopicResults from '$lib/components/TopicResults.svelte';
   import { paths } from '$lib/paths';
   import { feedbackData, live, report } from '$lib/session.svelte';
 
   const t = strings.feedback;
-  type Open = { kind: 'menu' | 'about' } | { kind: 'topic' | 'reword'; topicId: string } | null;
+  type Open = { kind: 'menu' | 'about' } | { kind: 'topic' | 'reword' | 'rename'; topicId: string } | null;
   const id = $derived(page.params['id']!);
   const activityId = $derived(page.params['activity']!);
   const data = feedbackData(() => id, () => activityId);
@@ -28,9 +30,9 @@
   const selected = $derived.by(() => {
     if (!activity || !open || !('topicId' in open)) return null;
     const { kind, topicId } = open;
-    const index = activity.topics.findIndex(v => v.topic.id === topicId);
-    const found = activity.topics[index];
-    return found ? { kind, index, topic: found.topic } : null;
+    const index = activity.items.findIndex(i => i.key === topicId);
+    const found = activity.items[index];
+    return found ? { kind, index, entry: found.entry, topic: found.entry?.topics[0]!.topic ?? found.topic!.topic } : null;
   });
   const nameOf = (key: string) => activity?.players.find(p => p.id === key)?.name ?? strings.members.noName;
   const change = async (work: Promise<Result> | undefined, thenClose = true) => {
@@ -50,6 +52,11 @@
     if (removed) await goto(paths.strand(id), { replaceState: true });
     else await data.reload();
   };
+  const answer = async (topicId: string, value: number, comment?: string) => {
+    if (strand) report(await strand.feedback.answer(topicId, value, comment ?? null));
+    await data.reload();
+  };
+  const scoring = (entry: EntryView) => !activity?.mine || answering.includes(entry.name) || entry.topics.some(v => v.mine);
   const facts = ({ topic }: TopicView) => [topic.isOpen ? null : t.closed, topic.anonymous ? t.anonymous : t.named,
     topic.kind === 'hand' ? null : topic.oneTime ? t.oneTime : t.continuous].filter(Boolean).join(' · ');
 </script>
@@ -68,29 +75,55 @@
   {#if activity === null}<p>{strings.sheet.gone}</p>
   {:else if !activity || !strand}<p class="muted center">{strings.strands.opening}</p>
   {:else}
-    {#each activity.topics as view (view.topic.id)}
+    {#snippet ranked()}{#if activity.ranking.length}<section class="card" aria-label={t.ranking}><Ranking entries={activity.ranking} finished={activity.finished} /></section>{/if}{/snippet}
+    {#if activity.mine}{@render ranked()}{/if}
+    {#each activity.items as item (item.key)}
+      {#if item.entry}
+        {const entry = $derived(item.entry)}
+        {const first = $derived(entry.topics[0]!)}
+        <section class="card" aria-label={entry.name}>
+          <h2>{entry.name}</h2>
+          <p class="muted small">{facts(first)}</p>
+          {#if first.topic.settings.reworded}<p class="muted small">{t.reworded}</p>{/if}
+          <EntryResult {entry} questions={!scoring(entry)} />
+          {#if scoring(entry)}
+            {#if entry.topics.some(v => v.canAnswer)}<p class="small">{first.topic.anonymous ? t.anonymousNote : t.namedNote}</p>{/if}
+            {#each entry.topics as view (view.topic.id)}
+              <div class="stack" role="group" aria-label={view.topic.prompt}>
+                <strong>{view.topic.prompt}</strong>
+                <Answering {view} unsent={unsent.has(view.topic.id)} onanswer={value => answer(view.topic.id, value)} />
+                {#if view.average !== null && (entry.topics.length > 1 || !view.topic.anonymous)}<TopicResults {view} />{/if}
+              </div>
+            {/each}
+          {:else if first.canAnswer}<button class="button plain" type="button" onclick={() => { answering = [...answering, entry.name]; }}>{t.scoreMyself}</button>{/if}
+          {#if activity.mine}<button class="button" type="button" onclick={() => { open = { kind: 'topic', topicId: item.key }; }}>{t.manageEntry}</button>{/if}
+        </section>
+      {:else}
+      {const view = $derived(item.topic)}
       {const topic = $derived(view.topic)}
       <section class="card" aria-label={topic.prompt}>
         <h2>{topic.prompt}</h2>
         <p class="muted small">{facts(view)}</p>
         {#if topic.settings.reworded}<p class="muted small">{t.reworded}</p>{/if}
-        {#snippet answer()}
-          <Answering {view} unsent={unsent.has(topic.id)} onanswer={async (value, comment) => { report(await strand.feedback.answer(topic.id, value, comment ?? null)); await data.reload(); }} />
+        {#snippet giving()}
+          <Answering {view} unsent={unsent.has(topic.id)} onanswer={(value, comment) => answer(topic.id, value, comment)} />
         {/snippet}
         {#if topic.kind === null}<p>{strings.strand.unknown}</p>
         {:else if activity.mine}
           <TopicResults {view} />
-          {#if view.mine || answering.includes(topic.id)}{@render answer()}
+          {#if view.mine || answering.includes(topic.id)}{@render giving()}
           {:else if view.canAnswer}<button class="button plain" type="button" onclick={() => { answering = [...answering, topic.id]; }}>{t.alsoAnswer}</button>{/if}
           <button class="button" type="button" onclick={() => { open = { kind: 'topic', topicId: topic.id }; }}>{t.manage}</button>
         {:else}
           {#if view.canAnswer}<p class="small">{topic.anonymous ? t.anonymousNote : t.namedNote} {topic.anonymous && topic.kind === 'hand' ? t.anonymousHand : ''}</p>{/if}
-          {@render answer()}
+          {@render giving()}
           <TopicResults {view} />
           {#if topic.anonymous && view.canAnswer}<button class="link small" type="button" onclick={() => { open = { kind: 'about' }; }}>{t.whyAnonymous}</button>{/if}
         {/if}
       </section>
+      {/if}
     {:else}<p class="muted center">{activity.mine ? t.empty : t.emptyMember}</p>{/each}
+    {#if !activity.mine}{@render ranked()}{/if}
     {#if activity.mine && !activity.finished}<a class="button primary" href={paths.newTopic(id, activityId)}>{t.addTopic}</a>{/if}
 
     {#if open?.kind === 'menu'}
@@ -112,13 +145,27 @@
           <button class="button primary" disabled={!wording.trim()}>{strings.common.save}</button>
         </form>
       </Dialog>
+    {:else if selected?.kind === 'rename' && selected.entry}
+      {const { name } = $derived(selected.entry)}
+      <Dialog title={t.renameEntry} onclose={close}>
+        <form class="stack" onsubmit={event => { event.preventDefault(); void change(strand.feedback.renameEntry(activityId, name, wording)); }}>
+          <label class="field">{t.renameEntry}<input bind:value={wording} maxlength="100" /></label>
+          <p class="muted small">{t.renameEntryNote}</p>
+          <button class="button primary" disabled={!wording.trim()}>{strings.common.save}</button>
+        </form>
+      </Dialog>
     {:else if selected}
-      {const { topic, index } = $derived(selected)}
-      <Dialog title={topic.prompt} onclose={close}>
+      {const { topic, index, entry } = $derived(selected)}
+      <Dialog title={entry?.name ?? topic.prompt} onclose={close}>
+        {#if entry}
+          <button class="button primary" type="button" onclick={() => change(strand.feedback.setEntryOpen(activityId, entry.name, !entry.isOpen))}>{entry.isOpen ? t.closeEntry : t.openEntry}</button>
+          <button class="button" type="button" onclick={() => { wording = entry.name; open = { kind: 'rename', topicId: topic.id }; }}>{t.renameEntry}</button>
+        {:else}
         <button class="button primary" type="button" onclick={() => change(strand.feedback.setOpen(topic.id, !topic.isOpen))}>{topic.isOpen ? t.close : t.open}</button>
         <button class="button" type="button" onclick={() => { wording = topic.prompt; open = { kind: 'reword', topicId: topic.id }; }}>{t.reword}</button>
+        {/if}
         {#if index > 0}<button class="button" type="button" onclick={() => change(strand.feedback.move(activityId, topic.id, -1), false)}>{t.up}</button>{/if}
-        {#if index < activity.topics.length - 1}<button class="button" type="button" onclick={() => change(strand.feedback.move(activityId, topic.id, 1), false)}>{t.down}</button>{/if}
+        {#if index < activity.items.length - 1}<button class="button" type="button" onclick={() => change(strand.feedback.move(activityId, topic.id, 1), false)}>{t.down}</button>{/if}
       </Dialog>
     {/if}
   {/if}

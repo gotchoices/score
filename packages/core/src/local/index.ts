@@ -167,4 +167,28 @@ export async function openFeedbackSample({ students = 6, answered = true } = {})
   }
   return { db, activityId, as, topics };
 }
+/**
+ * Story 17: the class's talent show. Everyone but Sam has scored the first two acts, the second is
+ * still open, and the third hasn't been on yet.
+ */
+export async function openContestSample(): Promise<LocalStrand> {
+  const { teacher, classOf } = samples;
+  const pupils = classOf(6);
+  const { db, as } = await openStrand('Period 3', [teacher, ...pupils]);
+  const { feedback } = as('rivera');
+  const activityId = worked(await as('rivera').createFeedback('Talent show'));
+  worked(await feedback.addRatings(activityId, {
+    entries: ['The Jugglers', 'Mia sings', 'Card tricks'], questions: ['Skill', 'Fun'], top: 10,
+    anonymous: true, oneTime: false, isOpen: false, showTotals: 'afterAnswer',
+  }));
+  for (const [act, base] of [['The Jugglers', 5], ['Mia sings', 7]] as const) {
+    worked(await feedback.setEntryOpen(activityId, act, true));
+    const entry = (await feedback.view(activityId))!.items.find(i => i.entry?.name === act)!.entry!;
+    for (const [i, pupil] of pupils.entries()) {
+      if (i) for (const { topic } of entry.topics) worked(await as(pupil.id).feedback.answer(topic.id, base + (i % 3)));
+    }
+    if (act === 'The Jugglers') worked(await feedback.setEntryOpen(activityId, act, false));
+  }
+  return { db, activityId, as };
+}
 export { createSampleModel, type SampleOptions } from './sample-model.js';

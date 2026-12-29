@@ -27,6 +27,15 @@ export function Results({ view, minimum }: { view: TopicView; minimum: number })
   if (results === 'too-few') return <Txt muted testID="too-few">{t.tooFew(count, minimum)}</Txt>;
   if (!count) return <Txt muted>{t.count(0)}</Txt>;
 
+  if (topic.kind === 'rating') {
+    const named = tally.flatMap(x => x.names.map(name => `${name} ${x.value + 1}`));
+    return (
+      <View style={styles.stack}>
+        <Txt testID="average"><Txt style={styles.big}>{t.average(view.average!)}</Txt> {t.outOf(tally.length)}</Txt>
+        <Txt tone="small" muted>{t.scoredBy(count)}{named.length ? `: ${named.join(', ')}` : ''}</Txt>
+      </View>
+    );
+  }
   const labels = answerLabels(topic, tally.length);
   if (topic.kind === 'scale') {
     const most = Math.max(...tally.map(x => x.count));

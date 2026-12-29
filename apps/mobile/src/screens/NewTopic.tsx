@@ -1,4 +1,4 @@
-import { TOPIC_DEFAULTS, TOPIC_KINDS, type TopicKind, type TopicSettings } from '@score/core';
+import { MAX_ENTRIES, MAX_QUESTIONS, RATING_TOPS, TOPIC_DEFAULTS, TOPIC_KINDS, type TopicKind, type TopicSettings } from '@score/core';
 import { strings } from '@score/resources';
 import React, { useState } from 'react';
 import { Switch } from 'react-native';
@@ -25,6 +25,9 @@ export function NewTopic({ navigation, route }: ScreenProps<'NewTopic'>) {
   const [oneTime, setOneTime] = useState(TOPIC_DEFAULTS.yesno.oneTime);
   const [fade, setFade] = useState<(typeof FADES)[number]>('0');
   const [totals, setTotals] = useState<TopicSettings['showTotals']>('always');
+  const [entries, setEntries] = useState('');
+  const [questions, setQuestions] = useState(t.overall as string);
+  const [top, setTop] = useState('10');
   const [comments, setComments] = useState(true);
   const [isOpen, setIsOpen] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -35,16 +38,31 @@ export function NewTopic({ navigation, route }: ScreenProps<'NewTopic'>) {
     setAnonymous(defaults.anonymous);
     setOneTime(defaults.oneTime);
     setFade(FADES.find(f => Number(f) === defaults.fadeMinutes) ?? '0');
+    // Entries are usually opened one at a time, and seeing the average first would sway people.
+    setIsOpen(next !== 'rating');
+    setTotals(next === 'rating' ? 'afterAnswer' : 'always');
+    if (next === 'rating') {
+      void model.strand(strandId)?.feedback.lastRatings(activityId).then(last => {
+        if (!last) return;
+        setQuestions(last.questions.join('\n'));
+        setTop(String(last.top));
+        setAnonymous(last.anonymous);
+        setOneTime(last.oneTime);
+        setTotals(last.showTotals);
+      });
+    }
   };
   const own: Partial<TopicSettings> = kind === 'level' ? { labels: lines(levels) } : kind === 'choice' ? { options: lines(options) }
     : kind === 'scale' ? { low: low.trim(), high: high.trim(), steps: 5 } : kind === 'hand' ? { comments } : {};
-  const ready = !!prompt.trim() && (kind !== 'level' || enough(own.labels!)) && (kind !== 'choice' || enough(own.options!)) && (kind !== 'scale' || (!!own.low && !!own.high));
+  const rated = { entries: lines(entries), questions: lines(questions) };
+  const ready = kind === 'rating' ? rated.entries.length > 0 && rated.entries.length <= MAX_ENTRIES && rated.questions.length > 0 && rated.questions.length <= MAX_QUESTIONS
+    : !!prompt.trim() && (kind !== 'level' || enough(own.labels!)) && (kind !== 'choice' || enough(own.options!)) && (kind !== 'scale' || (!!own.low && !!own.high));
   const add = async () => {
     const strand = model.strand(strandId);
     if (!strand) return;
     setBusy(true);
     const fades = kind !== 'hand' && !oneTime && fade !== '0';
-    const added = await strand.feedback.add(activityId, {
+    const added = kind === 'rating' ? await strand.feedback.addRatings(activityId, { ...rated, top: Number(top), anonymous, oneTime, isOpen, showTotals: totals }) : await strand.feedback.add(activityId, {
       kind, prompt, anonymous, oneTime, isOpen, settings: { showTotals: kind === 'hand' ? 'always' : totals, ...own, ...(fades ? { fadeMinutes: Number(fade) } : {}) },
     });
     setBusy(false);
@@ -54,9 +72,13 @@ export function NewTopic({ navigation, route }: ScreenProps<'NewTopic'>) {
     <Row title={label}><Switch accessibilityLabel={label} value={value} onValueChange={onChange} trackColor={{ true: c.accent }} style={{ alignSelf: 'flex-start' }} testID={testID} /></Row>
   );
   return (
-    <Page footer={<Button label={t.add} busy={busy} disabled={!ready} onPress={() => { void add(); }} testID="save-topic" />}>
+    <Page footer={<Button label={kind === 'rating' ? t.addEntries : t.add} busy={busy} disabled={!ready} onPress={() => { void add(); }} testID="save-topic" />}>
       <Choices label={t.kind} value={kind} onChange={choose} vertical testID="topic-kind" options={TOPIC_KINDS.map(value => ({ value, label: t.kinds[value] }))} />
-      <Field label={t.prompt} placeholder={t.examples[kind]} value={prompt} onChangeText={setPrompt} maxLength={300} multiline testID="topic-prompt" />
+      {kind === 'rating' ? <>
+        <Field label={t.entries} note={t.entriesNote} value={entries} onChangeText={setEntries} multiline testID="topic-entries" />
+        <Field label={t.questions} note={t.questionsNote} value={questions} onChangeText={setQuestions} multiline testID="topic-questions" />
+        <Choices label={t.top} value={top} onChange={setTop} testID="topic-top" options={RATING_TOPS.map(n => ({ value: String(n), label: String(n) }))} />
+      </> : <Field label={t.prompt} placeholder={t.examples[kind]} value={prompt} onChangeText={setPrompt} maxLength={300} multiline testID="topic-prompt" />}
       {kind === 'level' ? <Field label={t.levels} note={t.onePerLine} value={levels} onChangeText={setLevels} multiline testID="topic-levels" /> : null}
       {kind === 'choice' ? <Field label={t.options} note={t.onePerLine} value={options} onChangeText={setOptions} multiline testID="topic-options" /> : null}
       {kind === 'scale' ? <>
@@ -73,10 +95,10 @@ export function NewTopic({ navigation, route }: ScreenProps<'NewTopic'>) {
       <Txt tone="heading">{t.more}</Txt>
       {kind === 'hand' ? toggle(t.comments, comments, setComments, 'topic-comments') : <>
         <Choices label={t.totals} value={totals} onChange={setTotals} testID="topic-totals"
-          options={[{ value: 'always', label: t.always }, { value: 'afterAnswer', label: t.afterAnswer }]} />
-        {oneTime ? null : <Choices label={t.fade} value={fade} onChange={setFade} testID="topic-fade" options={FADES.map(value => ({ value, label: value === '0' ? t.never : t.minutes(Number(value)) }))} />}
+          options={[{ value: 'always', label: t.always }, { value: 'afterAnswer', label: kind === 'rating' ? t.afterScoring : t.afterAnswer }]} />
+        {oneTime || kind === 'rating' ? null : <Choices label={t.fade} value={fade} onChange={setFade} testID="topic-fade" options={FADES.map(value => ({ value, label: value === '0' ? t.never : t.minutes(Number(value)) }))} />}
       </>}
-      {toggle(t.openNow, isOpen, setIsOpen, 'topic-open')}
+      {toggle(kind === 'rating' ? t.openEntries : t.openNow, isOpen, setIsOpen, 'topic-open')}
     </Page>
   );
 }

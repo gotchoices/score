@@ -9,7 +9,7 @@
   const topic = $derived(view.topic);
   const mine = $derived(view.mine);
   const labels = $derived(answerLabels(topic, answerCount(topic)));
-  const across = $derived(topic.kind === 'scale' || topic.kind === 'yesno');
+  const across = $derived(topic.kind === 'scale' || topic.kind === 'yesno' || topic.kind === 'rating');
   /** The answer being saved. It shows as chosen meanwhile. */
   let saving = $state<number | null>(null);
   const busy = $derived(saving !== null);
@@ -49,10 +49,10 @@
 {:else if !view.canAnswer}
   {#if mine}<strong>{t.yours(labels[mine.value] ?? '')}</strong>{/if}
 {:else}
-  <div class={['options', { across }]} role="group" aria-label={t.yourAnswer}>
+  <div class={['options', { across, rating: topic.kind === 'rating' }]} role="group" aria-label={t.yourAnswer}>
     {#each labels as label, value (value)}
       <button class={['button', { primary: chosen === value }]} type="button" aria-pressed={chosen === value} aria-label={label} disabled={busy} onclick={() => send(value)}>
-        {topic.kind === 'scale' ? value + 1 : label}</button>
+        {topic.kind === 'scale' || topic.kind === 'rating' ? value + 1 : label}</button>
     {/each}
   </div>
   {#if topic.kind === 'scale'}<div class="ends small"><span>{topic.settings.low}</span><span>{topic.settings.high}</span></div>{/if}
@@ -63,5 +63,6 @@
 <style>
   .options { display: grid; gap: 0.5rem; }
   .options.across { grid-auto-flow: column; grid-auto-columns: 1fr; }
+  .options.rating { grid-auto-flow: row; grid-template-columns: repeat(5, 1fr); }
   .ends { display: flex; justify-content: space-between; gap: 1rem; }
 </style>

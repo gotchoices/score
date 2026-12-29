@@ -51,17 +51,19 @@ export function Answering({ view, unsent, onAnswer }: {
   }
   if (!canAnswer) return mine ? <><Txt style={styles.bold} testID="my-answer">{t.yours(labels[mine.value] ?? '')}</Txt>{pending}</> : null;
 
-  const across = topic.kind === 'scale' || topic.kind === 'yesno';
+  const across = topic.kind === 'scale' || topic.kind === 'yesno' || topic.kind === 'rating';
+  // Ten numbers don't fit across a phone, so they take two lines of five.
+  const numbered = topic.kind === 'scale' || topic.kind === 'rating';
   return (
     <View style={styles.stack}>
-      <View style={across ? styles.across : styles.down} accessibilityRole="radiogroup" accessibilityLabel={t.yourAnswer}>
+      <View style={across ? [styles.across, topic.kind === 'rating' && styles.wrap] : styles.down} accessibilityRole="radiogroup" accessibilityLabel={t.yourAnswer}>
         {labels.map((label, value) => {
           const on = chosen === value;
           return (
             <Pressable key={value} accessibilityRole="radio" accessibilityLabel={label} accessibilityState={{ checked: on, disabled: busy }} disabled={busy}
               onPress={() => { void send(value); }} testID={`answer-${value}`}
-              style={({ pressed }) => [styles.option, across && styles.fill, { borderColor: c.accent, backgroundColor: on ? c.accent : c.surface, opacity: pressed || busy ? 0.7 : 1 }]}>
-              <Txt center color={on ? c.onAccent : c.text} style={styles.bold}>{topic.kind === 'scale' ? String(value + 1) : label}</Txt>
+              style={({ pressed }) => [styles.option, across && (topic.kind === 'rating' ? styles.fifth : styles.fill), { borderColor: c.accent, backgroundColor: on ? c.accent : c.surface, opacity: pressed || busy ? 0.7 : 1 }]}>
+              <Txt center color={on ? c.onAccent : c.text} style={styles.bold}>{numbered ? String(value + 1) : label}</Txt>
             </Pressable>
           );
         })}
@@ -81,6 +83,8 @@ export function Answering({ view, unsent, onAnswer }: {
 const styles = StyleSheet.create({
   stack: { gap: 8 },
   across: { flexDirection: 'row', gap: 8 },
+  wrap: { flexWrap: 'wrap' },
+  fifth: { flexGrow: 1, flexBasis: '17%' },
   down: { gap: 8 },
   fill: { flex: 1 },
   option: { minHeight: 50, borderWidth: 1, borderRadius: 12, padding: 10, justifyContent: 'center' },

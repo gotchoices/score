@@ -7,7 +7,7 @@ import type { RegularActivity } from '../model/types.js';
 import { buildInviteLink } from '../protocol/invite-link.js';
 import { newId } from '../protocol/new-id.js';
 import * as samples from './samples.js';
-import { type LocalStrand, openFeedbackSample, openSample } from './index.js';
+import { type LocalStrand, openContestSample, openFeedbackSample, openSample } from './index.js';
 
 export interface SampleOptions {
   /** Whose device it is. Must be in the game. */
@@ -16,7 +16,7 @@ export interface SampleOptions {
   game?: RegularActivity | null;
   gameName?: string;
   /** Show the sample feedback activity instead of a game. `viewer` is then `rivera`, the teacher, or a student such as `sam`. */
-  feedback?: boolean | 'unanswered';
+  feedback?: boolean | 'unanswered' | 'contest';
   /** Null for a first start. */
   profileName?: string | null;
   connected?: boolean;
@@ -47,7 +47,8 @@ export async function createSampleModel(options: SampleOptions = {}): Promise<Sc
     list = [{ id, name, lastActive: new Date().toISOString(), state: 'open', ...(activeGame ? { activeGame } : {}) }, ...list];
     listeners.notify();
   };
-  if (options.feedback) add('sample', await openFeedbackSample({ answered: options.feedback === true }), options.viewer ?? 'sam', 'Period 3', 'Tuesday');
+  if (options.feedback === 'contest') add('sample', await openContestSample(), options.viewer ?? 'sam', 'Period 3', 'Talent show');
+  else if (options.feedback) add('sample', await openFeedbackSample({ answered: options.feedback === true }), options.viewer ?? 'sam', 'Period 3', 'Tuesday');
   else if (game) add('sample', await openSample(game, gameName), viewer, 'Friends Rummy Group', gameName);
 
   const only = async (error: string) => fail('failed', error);

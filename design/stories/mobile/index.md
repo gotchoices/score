@@ -20,6 +20,7 @@ These are the core stories for Score. They are written for the phone, and the [w
 | [14](14-answering-in-class.md) | Answering in class | 7 |
 | [15](15-profile-and-settings.md) | Profile and settings | 5 |
 | [16](16-adding-a-cadron.md) | Adding a cadron | 5 |
+| [17](17-scoring-a-contest.md) | Scoring a contest | 7 |
 
 Stages are those in [STATUS.md](../../../docs/STATUS.md).
 

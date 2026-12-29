@@ -18,6 +18,8 @@ export type ErrorKind =
   | 'not-member'
   /** Another member still has the activity. */
   | 'still-in-use'
+  /** Something of that name is there already. */
+  | 'duplicate'
   | 'invalid-input'
   /** Another device changed the same thing first, repeatedly. */
   | 'conflict'

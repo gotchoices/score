@@ -3,6 +3,8 @@
   import { page } from '$app/state';
   import { strings } from '@score/resources';
   import { keepAwake } from '$lib/awake.svelte';
+  import EntryResult from '$lib/components/EntryResult.svelte';
+  import Ranking from '$lib/components/Ranking.svelte';
   import TopicResults from '$lib/components/TopicResults.svelte';
   import { paths } from '$lib/paths';
   import { feedbackData } from '$lib/session.svelte';
@@ -12,12 +14,15 @@
   const data = feedbackData(() => id, () => activityId);
   const activity = $derived(data.data);
   const back = $derived(paths.feedback(id, activityId));
-  const topics = $derived(activity?.topics.filter(v => v.topic.kind !== null) ?? []);
+  const RANKING = 'ranking';
+  const items = $derived(activity?.items.filter(i => i.entry || i.topic.topic.kind !== null) ?? []);
+  const titleOf = (item: (typeof items)[number]) => item.entry?.name ?? item.topic!.topic.prompt;
   // Nothing is shown to the room until it is picked here.
   let shown = $state<string[]>([]);
   let names = $state(false);
   let choosing = $state(true);
-  const chosen = $derived(topics.filter(v => shown.includes(v.topic.id)));
+  const chosen = $derived(items.filter(i => shown.includes(i.key)));
+  const ranked = $derived(shown.includes(RANKING));
   keepAwake();
 </script>
 
@@ -27,20 +32,28 @@
 {#if choosing}
   <main class="page">
     <h1>{strings.web.showTopics}</h1>
-    {#each topics as { topic } (topic.id)}
-      <label class="card"><span class="top"><span>{topic.prompt}</span><input type="checkbox" value={topic.id} bind:group={shown} /></span></label>
+    {#if items.some(i => i.entry)}
+      <label class="card"><span class="top"><span>{strings.feedback.ranking}</span><input type="checkbox" value={RANKING} bind:group={shown} /></span></label>
+    {/if}
+    {#each items as item (item.key)}
+      <label class="card"><span class="top"><span>{titleOf(item)}</span><input type="checkbox" value={item.key} bind:group={shown} /></span></label>
     {/each}
-    {#if topics.some(v => !v.topic.anonymous)}
+    {#if activity?.topics.some(v => !v.topic.anonymous)}
       <label class="card"><span class="top"><span>{strings.web.showNames}</span><input type="checkbox" bind:checked={names} /></span></label>
     {/if}
     <button class="button primary" type="button" disabled={!shown.length} onclick={() => { choosing = false; }}>{strings.web.present}</button>
     <a class="button plain" href={back}>{strings.web.leavePresent}</a>
   </main>
 {:else}
-  <main class={['present', { one: chosen.length === 1 }]}>
-    {#each chosen as view (view.topic.id)}
-      <section aria-label={view.topic.prompt}><h2>{view.topic.prompt}</h2><TopicResults {view} {names} /></section>
-    {:else}<p class="muted">{strings.web.noTopics}</p>{/each}
+  <main class={['present', { one: chosen.length + (ranked ? 1 : 0) === 1 }]}>
+    {#if ranked}
+      <section aria-label={strings.feedback.ranking}>
+        {#if activity?.ranking.length}<Ranking entries={activity.ranking} finished={activity.finished} />{:else}<h2>{strings.feedback.ranking}</h2><p class="muted">{strings.web.waitingScores}</p>{/if}
+      </section>
+    {/if}
+    {#each chosen as item (item.key)}
+      <section aria-label={titleOf(item)}><h2>{titleOf(item)}</h2>{#if item.entry}<EntryResult entry={item.entry} {names} />{:else}<TopicResults view={item.topic} {names} />{/if}</section>
+    {/each}
     <nav><button type="button" onclick={() => { choosing = true; }} aria-label={strings.web.chooseTopics}>☰</button><a href={back} aria-label={strings.web.leavePresent}>×</a></nav>
   </main>
 {/if}

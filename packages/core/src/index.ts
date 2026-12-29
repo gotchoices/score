@@ -11,6 +11,6 @@ export * from './app/score-model.js';
 export { memoryStore, type TextStore } from './app/store.js';
 export * from './backend/result.js';
 export * from './backend/score-strand.js';
-export type { NewTopic } from './backend/feedback-topics.js';
+export type { NewRatings, NewTopic } from './backend/feedback-topics.js';
 export { SCORE_SCHEMA_QSQL } from './protocol/schema.generated.js';
 export { briefly, createReader } from './app/reader.js';
