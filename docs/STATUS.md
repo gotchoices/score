@@ -1,6 +1,6 @@
 # Status
 
-**The Android app keeps score. People can start a strand, invite others, play, correct and verify scores, keep score for a stand-in, step away and leave. Four phones have played with no computer involved. It also does feedback: topics that people answer by name or anonymously. Feedback has been tried on four phones. The web app does all of this, but can't be published until the relay accepts secure connections. It works best when the strand's creator has a [cadron](Sereus.md#a-cadron-instead-of-a-relay). Next: manual testing, and faster joining for groups.**
+**The Android app keeps score. People can start a strand, invite others, play, correct and verify scores, keep score for a stand-in, step away and leave. Four phones have played with no computer involved. It also does feedback: topics that people answer by name or anonymously. Feedback has been tried on four phones. An audience or a panel can also score the entries in a contest; that part has been tried only with sample data. The web app does all of this, but can't be published until web pages on `https` can reach the relay ([ways to do it](Sereus.md#reaching-a-relay-from-a-web-page)). It works best when the strand's creator has a [cadron](Sereus.md#a-cadron-instead-of-a-relay). Next: manual testing, and faster joining for groups.**
 
 ## Stages
 
@@ -58,7 +58,7 @@ Done in Node and with throwaway screens, before building much UI.
 - [ ] App links: in the app; they need the site published again, and iOS needs Associated Domains
 - [x] The same in the web app, tested in Chromium, Firefox and WebKit
 - [x] Presentation view (web)
-- [ ] Publish the web app: the relay needs a secure address first ([how](../apps/web/README.md#publishing))
+- [ ] Publish the web app: it must be able to reach the relay from an `https` page ([how](../apps/web/README.md#publishing)). WebRTC-Direct does this without a certificate authority. Sereus's relay does it since 2026-12-29, tested on one computer only. Next: update `relay.sereus.org`, set its `PUBLIC_IP`, open UDP 4011, and test over the internet
 
 ### 6. Trust and housekeeping
 - [x] Verification (mobile)
@@ -72,12 +72,14 @@ Done in Node and with throwaway screens, before building much UI.
 ### 7. Feedback
 - [x] Load test with 30 people, simulated on one computer ([results](Sereus.md#large-groups))
 - [ ] Load test with real phones, and with more than 30
-- [ ] Check that the public relay has room for a class: two places for each person. Sereus’s standalone relay has 500, but takes only 5 new connections a second from one address, holds 300 devices, and links each to 32 others ([sereus #104](https://github.com/gotchoices/sereus/issues/104))
+- [ ] Check that the public relay has room for a class: two places for each person. Sereus’s standalone relay has 500, and since 2026-12-29 its other limits match ([sereus #104](https://github.com/gotchoices/sereus/issues/104)). `relay.sereus.org` needs the update
 - [ ] Two relay faults in js-libp2p, with fixes offered: places kept after a device leaves ([PR 3824](https://github.com/libp2p/js-libp2p/pull/3824)), and a device that changes network can't be reached for up to a minute ([PR 3825](https://github.com/libp2p/js-libp2p/pull/3825)). Once released, Sereus's relay needs the new version
 - [x] Topics and answers (mobile and web), tested with sample data and on a live strand of two computers
 - [x] Anonymous topics
 - [x] Live totals for the presenter, and topics in the presentation view (web)
 - [x] Try it on phones: three people, through the public relay
+- [x] Contests: score several entries, with a ranking (mobile and web), tested with sample data
+- [ ] Contests on a live strand, and on phones
 
 ### 8. Release preparation
 - [ ] Android release: test build published with the real key ([how](../apps/mobile/README.md#release)); not in a store
@@ -104,7 +106,8 @@ None of these blocks setup. Each story also lists its own under "Open", with a s
 ## Future ideas
 
 - **Phones and a relay only:** make strands work well with no always-on machine ([what it needs](Sereus.md#phones-and-a-relay-only)). Deferred until strands with a cadron work well.
-- **Teams or partnerships,** as an option in regular scoring first, since most common games that Score handles badly today are played in pairs. A player could stand for a team.
+- **Teams or partnerships** in regular scoring ([notes](#notes-on-teams)).
+- **Contests:** questions that count for more than others, and audiences larger than a class.
 - **Results across activities,** such as season standings or win counts.
 - **Trend chart** for continuous feedback topics.
 - **A NativeScript mobile app** on the same core.
@@ -114,17 +117,31 @@ None of these blocks setup. Each story also lists its own under "Open", with a s
 
 ### Possible activity types
 
-These differ in how results are recorded, not in the rules of any game. Regular scoring already suits card, dice, word and trivia games, golf, and anything else counted in rounds. The rest are listed with the most useful first.
+These differ in how results are recorded, not in the rules of any game. Regular scoring already suits card, dice, word and trivia games, golf, and anything else counted in rounds. Contests, where an audience or a panel scores each act, are part of feedback. The rest are listed with the most useful first. None is planned.
 
 | Type | What is recorded |
 |---|---|
-| Tally | A counter that anyone, or each person, taps up and down. No rounds, so nobody is ever "missing". Table tennis, cornhole, laps, habits |
-| Judged | Several people score each entrant, combined by average or total. Cook-offs, talent shows, class presentations. Needs its own tables, because the scorer isn't the one being scored |
+| Tally | A counter tapped up and down ([notes](#notes-on-tallies)) |
 | Win/loss | Who won each game, with a running count. Chess, pool, a board game evening |
 | Ranking | Finishing order in each round, turned into points |
 | Timed | Times instead of points. Could be a setting of regular scoring, with low winning |
+| Bid and result | Two numbers per round, with points still entered by hand. Spades, oh hell |
+| Checklist | Items each person has completed |
 | Bracket | Pairings and who advances. Close to game rules, so last |
 
-Two smaller settings for regular scoring would cover more games: starting everyone at a number and counting down (darts), and a bid beside each score (spades, oh hell).
-| Bid and result | Two numbers per round, with points still entered by hand |
-| Checklist | Items each person has completed |
+A smaller setting for regular scoring would cover more games: starting everyone at a number and counting down (darts).
+
+### Notes on teams
+
+- **What works today:** name one column for the whole team, such as "Kyle & Ann", as a player's own name or as a stand-in. One person enters its scores.
+- **What a team feature would add:** any partner could enter the team's scores, and a person could change teams from one game to the next without changing their name.
+- **What it would take:** each score is signed by the one person who keeps that column, so sharing a column changes the rules in the database. That means a new schema version, which every member must install.
+- **Worth doing when** people ask to share the entering. Sharing a column would also settle who enters a stand-in's scores after their keeper leaves.
+
+### Notes on tallies
+
+- **What it is:** a counter for each person or thing, tapped up or down. There are no rounds, so nobody is ever "missing".
+- **Uses with more than two:** laps, reps, goals by player, books read, chores, sightings on a trip, points handed out by a host.
+- **What works today:** regular scoring, with a round for each change. That is clumsy when points come one at a time.
+- **To decide:** whether anyone may tap any counter, or only their own. Two people tapping at once must both count, so each tap would be stored as its own entry, not as a new total.
+- **Watch for:** many small writes. Saving a score already takes seconds to reach everyone, so taps should be gathered and sent together.

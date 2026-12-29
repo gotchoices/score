@@ -166,6 +166,7 @@ Feedback is designed for 20 to 100 people. The creator of the activity adds topi
 | Raised hand | Up or down, with an optional comment | Do you have a question? |
 | Two-ended scale | A position between two opposites | Slow down / go faster |
 | Choice | One of several | Which topic next? |
+| Score several entries | 1 to 5 or 1 to 10, for each entry | How good was this act? |
 
 Each topic also has these settings:
 
@@ -179,6 +180,16 @@ A raised hand is always continuous and has no fade. On a named topic, everyone o
 A topic that has never been opened or answered is shown only to its creator. Once someone has answered a topic, rewording it marks it as reworded.
 
 The creator can reword, reorder, open and close topics. Only the student can lower their own raised hand.
+
+### Contests
+
+"Score several entries" lets an audience or a panel score acts, dishes or projects. The creator lists the entries, and up to five questions that are asked about every one of them.
+
+- **An entry is handled as a whole.** Opening, closing, renaming or moving it covers all its questions. Entries start closed, so that the creator can open each one when its turn comes.
+- **Its result** is the average of its questions' averages, so each question counts the same.
+- **The ranking** lists the entries that have a result, best first. Equal averages share a place.
+- **Who sees results:** by default those who have scored the entry, and everyone once it closes, so that a person who missed an act still sees how it did. Anonymous results still need three people.
+- **Named scores** suit a panel of judges, and anonymous ones an audience. Anonymous is the default.
 
 ### Anonymous answers
 

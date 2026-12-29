@@ -17,12 +17,12 @@ The first `yarn test:e2e` may need `yarn playwright install`.
 
 ## Publishing
 
-**The relay must accept secure connections first.** A page on `https` may only open `wss` connections, and `relay.sereus.org` offers only plain ones. On 2026-12-26 its port 443 answered with the certificate for `gotchoices.org`. Once that is fixed:
+**The app must be able to reach the relay first.** A page on `https` can't use the plain address of `relay.sereus.org`. The relay needs either a WebRTC-Direct address or a `wss` one ([comparison](../../docs/Sereus.md#reaching-a-relay-from-a-web-page)). Build with that address:
 
 ```
-BASE_PATH=/score/app yarn build
+BASE_PATH=/score/app VITE_RELAY_ADDR=<the relay's address> yarn build
 ```
 
 Copy the contents of `build` to `/score/app/` on the web server. Then set `WEB_APP_URL` in the site's invitation page and link it from the landing page ([site notes](../../site/README.md)).
 
-The app uses `/dns4/relay.sereus.org/tcp/443/tls/ws/p2p/<relay id>` on `https`, and the plain address on `http`. `VITE_RELAY_ADDR` replaces both when building.
+Without `VITE_RELAY_ADDR`, the app uses `/dns4/relay.sereus.org/tcp/443/tls/ws/p2p/<relay id>` on `https`, which doesn't answer yet, and the plain address on `http`.

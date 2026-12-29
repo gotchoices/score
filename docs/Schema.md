@@ -111,8 +111,10 @@ Two devices that are out of contact may disagree for a while about who the membe
 | Two-ended scale | `low`, `high`, `steps` | End labels and number of positions |
 | Choice | `options` | List of choices |
 | Raised hand | `comments` | Whether a comment is allowed |
+| Rating | `entry` | What is being scored. Topics with the same entry belong together |
+| | `top` | The highest score, 5 or 10 |
 
-An answer's `Value` is a whole number: 0 or 1 for yes/no and raised hand, and a position in the list or scale for the others. Apps must ignore settings they don't know and tolerate invalid values, since the database checks neither.
+An answer's `Value` is a whole number: 0 or 1 for yes/no and raised hand, and a position in the list or scale for the others, counting from 0. So a rating of 1 is stored as 0. Apps must ignore settings they don't know and tolerate invalid values, since the database checks neither.
 
 ## Adding activity types
 

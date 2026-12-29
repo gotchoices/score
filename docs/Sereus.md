@@ -24,7 +24,7 @@ Score has no server. Each group's data lives in a Sereus strand, held by its mem
 | Sleeping devices still count as part of the strand | A game may slow down when several phones lock |
 | By default each block of data is held by four devices | In a large strand, no phone holds everything, so sleeping phones matter more |
 | Change notifications are optional | They made joining and writing slower, so they are off |
-| Firefox and Safari are untested | iPhone browser use is a risk |
+| An iPhone is untested. Safari's engine works on a computer | iPhone browser use is a risk |
 | A device accepts 16 connections, and few new ones a second, unless told otherwise | Both apps raise this (`CONNECTIONS`); before that, a 17th person could not join |
 | Each person takes two places on a relay, one for the device and one for each strand | A relay needs room for the whole group. libp2p's own default is 15 places, enough for seven people |
 | Android 17 asks the user before an app may reach devices on the local network (iOS already does) | Same-Wi-Fi connections need a permission, with an explanation, and must fall back to the relay if refused |
@@ -73,7 +73,22 @@ A **cadron** is one of a person's own machines. An always-on one that others can
 
 Add one under **Settings → Your cadrons**, with the code that the cadron prints. Invitations made earlier don't name it, so the app makes a new one. `cadron.live.test.ts` covers this with no relay at all.
 
-A web page served over `https` can only use a cadron or relay with a secure (`wss`) address.
+A web page served over `https` can reach a cadron directly only if its owner runs an `https` proxy in front of it ([below](#reaching-a-relay-from-a-web-page)).
+
+## Reaching a relay from a web page
+
+Browsers don't let a page served over `https` open a plain `ws` connection to another machine on the internet, so the web app can't use the addresses that phones use. There are two ways around it:
+
+| | Secure WebSocket (`wss`) | WebRTC-Direct |
+|---|---|---|
+| Certificate | From a certificate authority, for a domain name | Made by the relay itself. Its hash is part of the address, so no authority is involved |
+| The operator needs | A domain name and an `https` proxy | One open UDP port and a public IP address |
+| Relays | Works, with a proxy | Sereus's relay does it since 2026-12-29. A running relay has to be updated |
+| Cadrons | Since cadre-host 3.0, with a proxy | Not supported ([sereus #87](https://github.com/gotchoices/sereus/issues/87)) |
+
+The web app already includes the browser half of WebRTC-Direct. With Sereus's relay on the same computer, a game between two people worked from an `https` page in Chrome, Firefox and WebKit, and so did a game between a browser and a client using plain `ws` as phones do. It has not been tried over the internet or on an iPhone. Networks that block UDP would stop it, so `wss` remains useful as an option.
+
+The address is long, about 290 characters more in an invitation, which makes its QR code denser.
 
 ## Phones and a relay only
 
