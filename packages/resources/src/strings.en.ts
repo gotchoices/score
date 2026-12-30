@@ -185,7 +185,8 @@ export const strings = {
     unsupported: 'Score can’t run in this browser. Try an up-to-date Chrome, Edge, Firefox or Safari, or the phone app.',
     inApp: 'This page is open inside another app, which may forget your place. Open it in your normal browser instead.',
     elsewhere: 'Score is open in another tab', elsewhereBody: 'Only one tab at a time can keep your scores.', useHere: 'Use it here',
-    joinHint: 'To scan a QR code, use your device’s camera. It opens the invitation here.', copy: 'Copy the link', copied: 'Copied',
+    joinHint: 'Open the invitation link you were sent, or paste it here.', joinLink: 'Invitation link',
+    joinScan: 'On a phone or tablet, you can also scan the QR code with its camera app.', copy: 'Copy the link', copied: 'Copied',
     present: 'Presentation view', leavePresent: 'Leave the presentation view', waitingScores: 'Waiting for the first scores.', showTopics: 'Topics to show', showNames: 'Show names', noTopics: 'Choose the topics to show.', chooseTopics: 'Choose topics',  loading: 'Opening Score…', back: 'Back',
   },
   settings: {

@@ -80,9 +80,10 @@
     {#if failure}<p class="banner warning">{strings.join.errors[failure]}</p>{/if}
     <p>{strings.web.joinHint}</p>
     <form class="stack" onsubmit={paste}>
-      <label class="field">{strings.join.paste}<input bind:value={text} autocomplete="off" spellcheck="false" /></label>
+      <label class="field">{strings.web.joinLink}<input bind:value={text} autocomplete="off" spellcheck="false" /></label>
       {#if text.trim() && !parseInviteLink(text)}<p class="muted small">{strings.join.notInvitation}</p>{/if}
       <button class="button primary" disabled={!parseInviteLink(text)}>{strings.join.open}</button>
     </form>
+    <p class="muted small">{strings.web.joinScan}</p>
   {/if}
 </main>
