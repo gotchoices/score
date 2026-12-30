@@ -45,7 +45,7 @@
         <li id="use-browser">
           <a class="btn-secondary" role="link" aria-disabled="true">Join in the browser
             <span class="soon">Coming soon</span></a>
-          <p class="note">Nothing to install.</p>
+          <p class="note">Nothing to install. Your browser keeps your place, so use the same one next time.</p>
         </li>
       </ul>
 
@@ -87,7 +87,7 @@
       // Where to get the app: a store listing, a download, or a page of ours.
       var GET_APP_URL = '/score/#download';
       // The web app's https address, without a fragment.
-      var WEB_APP_URL = '';
+      var WEB_APP_URL = '/score/app/';
       // ── Decided. ──
       var APP_ID = 'org.sereus.score';
 
@@ -107,6 +107,14 @@
         document.getElementById('no-invitation').hidden = !missing;
         document.getElementById('open-app').hidden = missing;
         document.getElementById('use-browser').hidden = missing;
+
+        // There is no app for these yet, so the browser is the only way in.
+        var apple = /iPhone|iPad|iPod/.test(navigator.userAgent);
+        if (apple && !missing) {
+          document.getElementById('get-app').hidden = true;
+          document.getElementById('open-app').hidden = true;
+          document.querySelector('#use-browser a').className = 'btn-primary';
+        }
 
         if (GET_APP_URL) {
           // Opens in a new tab, so this page and its invitation are still here

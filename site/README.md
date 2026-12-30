@@ -24,7 +24,6 @@ There are no relay pages. The landing page links to [Chat's](https://sereus.org/
 
 | What | Where | Until then |
 |------|-------|-----------|
-| Web app, to go at `/score/app/` | `WEB_APP_URL` in `invite/index.html`, and the link in `index.html` | Both links say "Coming soon" |
 | Score's App ID registered with Apple | Apple Developer account | Not confirmed. The entry uses the Sereus Team ID that Chat and Taleus use |
 | iOS Universal Links in the app | `../apps/mobile/ios` | On an iPhone, links open the page, and its "Open the app" button opens the app |
 
@@ -32,7 +31,8 @@ Notes on these:
 
 - **Android fingerprint.** `assetlinks.json` lists the release key only. The standard React Native debug key is public, so it is not listed, and links open the page rather than a debug build. To check a build's fingerprint, run `apksigner verify --print-certs <apk>`.
 - **App-side link handling.** Android handles `https://sereus.org/score/invite`, with and without the final slash, and `sereus-score://invite/`. iOS handles only `sereus-score://` until the Associated Domains capability (`applinks:sereus.org`) is added, which needs the App ID registered.
-- **Web app address.** `publish.sh` leaves `/score/app/` alone, so the web app can be published there separately.
+- **Web app.** Both pages link to `/score/app/`, which [`apps/web/publish`](../apps/web/README.md#publishing) uploads. `publish.sh` leaves that folder alone. Publish the app first, or the links lead nowhere.
+- **iPhone and iPad.** The invitation page offers only the browser there, because there is no app yet. Change `apple` in `invite/index.html` when there is one.
 
 ## The invitation page
 
