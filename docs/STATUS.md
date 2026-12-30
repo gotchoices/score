@@ -1,6 +1,6 @@
 # Status
 
-**The Android app keeps score. People can start a strand, invite others, play, correct and verify scores, keep score for a stand-in, step away and leave. Four phones have played with no computer involved. It also does feedback: topics that people answer by name or anonymously. Feedback has been tried on four phones. An audience or a panel can also score the entries in a contest; that part has been tried only with sample data. The web app does all of this, but can't be published until web pages on `https` can reach the relay ([ways to do it](Sereus.md#reaching-a-relay-from-a-web-page)). It works best when the strand's creator has a [cadron](Sereus.md#a-cadron-instead-of-a-relay). Next: manual testing, and faster joining for groups.**
+**The Android app keeps score. People can start a strand, invite others, play, correct and verify scores, keep score for a stand-in, step away and leave. Four phones have played with no computer involved. It also does feedback: topics that people answer by name or anonymously. Feedback has been tried on four phones. An audience or a panel can also score the entries in a contest; that part has been tried only with sample data. The web app does all of this, but is ready to publish. It works best when the strand's creator has a [cadron](Sereus.md#a-cadron-instead-of-a-relay). Next: manual testing, and faster joining for groups.**
 
 ## Stages
 
@@ -58,7 +58,7 @@ Done in Node and with throwaway screens, before building much UI.
 - [ ] App links: in the app; they need the site published again, and iOS needs Associated Domains
 - [x] The same in the web app, tested in Chromium, Firefox and WebKit
 - [x] Presentation view (web)
-- [ ] Publish the web app: it must be able to reach the relay from an `https` page ([how](../apps/web/README.md#publishing)). WebRTC-Direct does this without a certificate authority. Sereus's relay does it since 2026-12-29, tested on one computer only. Next: update `relay.sereus.org`, set its `PUBLIC_IP`, open UDP 4011, and test over the internet
+- [x] Publish the web app: it must be able to reach the relay from an `https` page ([how](../apps/web/README.md#publishing)). WebRTC-Direct does this without a certificate authority. `relay.sereus.org` does it since 2026-12-29, tested over the internet in Chrome, Firefox and WebKit. Published 2026-12-29 at `https://sereus.org/score/app/`, where a two-person game passed in all three. Next: try a real iPhone
 
 ### 6. Trust and housekeeping
 - [x] Verification (mobile)
@@ -72,7 +72,7 @@ Done in Node and with throwaway screens, before building much UI.
 ### 7. Feedback
 - [x] Load test with 30 people, simulated on one computer ([results](Sereus.md#large-groups))
 - [ ] Load test with real phones, and with more than 30
-- [ ] Check that the public relay has room for a class: two places for each person. Sereus’s standalone relay has 500, and since 2026-12-29 its other limits match ([sereus #104](https://github.com/gotchoices/sereus/issues/104)). `relay.sereus.org` needs the update
+- [ ] Check that the public relay has room for a class: two places for each person. Sereus’s standalone relay has 500, and since 2026-12-29 its other limits match ([sereus #104](https://github.com/gotchoices/sereus/issues/104)). `relay.sereus.org` has the update
 - [ ] Two relay faults in js-libp2p, with fixes offered: places kept after a device leaves ([PR 3824](https://github.com/libp2p/js-libp2p/pull/3824)), and a device that changes network can't be reached for up to a minute ([PR 3825](https://github.com/libp2p/js-libp2p/pull/3825)). Once released, Sereus's relay needs the new version
 - [x] Topics and answers (mobile and web), tested with sample data and on a live strand of two computers
 - [x] Anonymous topics
@@ -114,6 +114,7 @@ None of these blocks setup. Each story also lists its own under "Open", with a s
 - **A command-line version,** useful for testing.
 - **Notifications** while the app is closed.
 - **Carrying private settings** across a person's devices.
+- Scan an invitation with a laptop's webcam in the web app. It would need a QR library, because several browsers have no reader built in. Try it on a real laptop first: the code is dense, and many webcams have fixed focus. Pasting the link works meanwhile
 
 ### Possible activity types
 

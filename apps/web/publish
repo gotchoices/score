@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# publish [--dry-run]: build the web app and copy it to https://sereus.org/score/app/
+# --dry-run builds and checks, and stops before contacting the server.
+set -euo pipefail
+
+HOST="root@gotchoices.org"
+DEST="/var/www/sereus.org/score/app"
+
+DRY_RUN=
+case "${1:-}" in
+  "") ;;
+  --dry-run) DRY_RUN=1 ;;
+  *) echo "usage: publish [--dry-run]" >&2; exit 2 ;;
+esac
+
+cd "$(dirname "$0")"
+OUT=test-results/publish
+BASE_PATH=/score/app BUILD_DIR="$OUT" yarn build
+grep -q '/score/app/_app/' "$OUT/index.html" || { echo "ERROR: the build is not for /score/app/" >&2; exit 1; }
+
+if [ -n "$DRY_RUN" ]; then
+  echo "Dry run: would copy $OUT to $HOST:$DEST"
+  exit 0
+fi
+
+# Set here, because the rsync that comes with macOS has no --chmod=D755,F644.
+chmod -R u=rwX,go=rX "$OUT"
+ssh "$HOST" "mkdir -p '$DEST'"
+# The page goes last and old files after it, so nobody gets a page whose files aren't there.
+rsync -rlptz --exclude /index.html "$OUT/" "$HOST:$DEST/"
+rsync -rlptz --delete-after "$OUT/" "$HOST:$DEST/"
+echo "Published: https://sereus.org/score/app/"

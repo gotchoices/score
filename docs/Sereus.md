@@ -86,9 +86,9 @@ Browsers don't let a page served over `https` open a plain `ws` connection to an
 | Relays | Works, with a proxy | Sereus's relay does it since 2026-12-29. A running relay has to be updated |
 | Cadrons | Since cadre-host 3.0, with a proxy | Not supported ([sereus #87](https://github.com/gotchoices/sereus/issues/87)) |
 
-The web app already includes the browser half of WebRTC-Direct. With Sereus's relay on the same computer, a game between two people worked from an `https` page in Chrome, Firefox and WebKit, and so did a game between a browser and a client using plain `ws` as phones do. It has not been tried over the internet or on an iPhone. Networks that block UDP would stop it, so `wss` remains useful as an option.
+The web app already includes the browser half of WebRTC-Direct. Through `relay.sereus.org`, over the internet, a game between two people worked from an `https` page in Chrome, Firefox and WebKit. So did a game between a browser on `https` and one on plain `ws`, as phones use, whichever of them started the strand. It has not been tried on an iPhone. Networks that block UDP would stop it, so `wss` remains useful as an option.
 
-The address is long, about 290 characters more in an invitation, which makes its QR code denser.
+A relay that advertises this address makes every invitation about 290 characters longer, and its QR code denser. `relay.sereus.org` doesn't advertise it (2026-12-29), and doesn't need to while everyone in a strand uses that relay, because each device reaches the others over the connection it already has. A browser on `https` that uses a different relay would need it.
 
 ## Phones and a relay only
 

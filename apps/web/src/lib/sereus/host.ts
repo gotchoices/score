@@ -11,9 +11,13 @@ import { browserKeyStore, browserNodeLocalKv, browserTextStore } from './node-lo
 import { closeStores, deleteStore, openJournal, openNodeStorage } from './storage';
 
 const RELAY_ID = '12D3KooWMD7E7UH4rkCqiFE69n7FNqrKo1Xx3yDUU8JvwtaH39bD';
-/** A page served over https may only use a secure relay address; the plain one is for development. */
+/**
+ * A page served over https can't open the plain address, which is for development. The other one needs
+ * no certificate authority: it carries the hash of the relay's own certificate. It changes if the relay
+ * moves to another IP address or loses its data folder.
+ */
 const DEFAULT_RELAY = import.meta.env.VITE_RELAY_ADDR || (location.protocol === 'https:'
-  ? `/dns4/relay.sereus.org/tcp/443/tls/ws/p2p/${RELAY_ID}`
+  ? `/ip4/143.198.111.39/udp/4011/webrtc-direct/certhash/uEiAgVrrlBcWn_srd6mtz3CjoUXvVTX46x4f5Z1Hz-KUF5w/p2p/${RELAY_ID}`
   : `/dns4/relay.sereus.org/tcp/4011/ws/p2p/${RELAY_ID}`);
 const RELAY_CHECK_MS = 10_000;
 

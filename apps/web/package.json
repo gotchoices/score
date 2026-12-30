@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "yarn core:build && vite dev",
     "build": "yarn core:build && vite build",
+    "publish:web": "./publish",
     "preview": "vite preview",
     "check": "yarn core:build && svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
     "check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch",
